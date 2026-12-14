@@ -21,6 +21,8 @@ speed one: it decodes with no batching and no speculative draft model.
 """
 
 import argparse
+from contextlib import nullcontext
+import inspect
 import json
 import math
 from pathlib import Path
@@ -125,12 +127,13 @@ class Boundary(nn.Module):
             if loop.write is None:
                 raise RuntimeError("the second core visit ran without the first one in the same forward")
             state = hidden_states
+        if cache is not None:
+            kwargs["cache"] = cache
         return self.layer(
             inject(state, loop.decay, loop.write, loop.ortho_eps),
             position_embeddings=position_embeddings,
             attention_mask=attention_mask,
             position_ids=position_ids,
-            cache=cache,
             **kwargs,
         )
 
@@ -148,7 +151,45 @@ def _checkpoint_state(checkpoint, device):
     return state
 
 
-def load_looped_model(checkpoint, *, device, dtype):
+def _unpack(words, bits):
+    """Unpack the release's low-bits-first signed integers without CUDA extensions."""
+    shifts = torch.arange(0, 32, bits, dtype=torch.int32, device=words.device)
+    mask = (1 << bits) - 1
+    return (((words.unsqueeze(-1) >> shifts) & mask) - (1 << (bits - 1))).to(torch.int8).flatten(-2)
+
+
+def unpack_checkpoint(state, config, dtype):
+    """Expand the released grouped W4A16/W8A16 files once, on CPU, one projection at a time."""
+    quant = config.get("quantization_config")
+    if not quant:
+        return
+    group = quant.get("config_groups", {}).get("group_0", {})
+    spec = group.get("weights") or {}
+    bits = spec.get("num_bits")
+    if (quant.get("format") != "pack-quantized" or group.get("input_activations") or
+            bits not in (4, 8) or spec.get("group_size") != 32 or spec.get("type") != "int"):
+        raise ValueError("Expected ACE Music pack-quantized INT4 or INT8 weights.")
+    for name in list(state):
+        if not name.endswith(".weight_packed"):
+            continue
+        key = name.removesuffix("_packed")
+        rows, cols = state.pop(key + "_shape").tolist()
+        packed = state.pop(name)
+        scale = state.pop(key + "_scale")
+        zero = state.pop(key + "_zero_point", None)
+        if (cols % 32 or packed.shape != (rows, cols * bits // 32) or scale.shape != (rows, cols // 32)
+                or (zero is None) != bool(spec.get("symmetric")) or key in state):
+            raise ValueError(f"Invalid packed projection: {key}")
+        values = _unpack(packed, bits).to(dtype).view(rows, cols // 32, 32)
+        if zero is not None:
+            offsets = _unpack(zero.T, bits).T
+            if offsets.shape != scale.shape:
+                raise ValueError(f"Invalid packed zero points: {key}")
+            values.sub_(offsets.unsqueeze(-1))
+        state[key] = values.mul_(scale.unsqueeze(-1)).view(rows, cols)
+
+
+def load_looped_model(checkpoint, *, device, dtype, depth=None):
     """Build the released text checkpoint as a looped ``Qwen3_5ForCausalLM``.
 
     The checkpoint is the multimodal Qwen3.5 wrapper's text tower (``model.language_model.*``)
@@ -161,7 +202,7 @@ def load_looped_model(checkpoint, *, device, dtype):
     checkpoint = Path(checkpoint)
     raw = json.loads((checkpoint / "config.json").read_text(encoding="utf-8"))
     options = dict(raw.get("text_config") or raw)
-    depth = loop_depth()
+    depth = loop_depth() if depth is None else depth
     types = options["layer_types"]
     if len(types) != len(PREFIX) + len(CORE) + len(SUFFIX):
         raise ValueError(f"the Flash loop needs the original 24-layer Qwen3.5-2B, not {len(types)} layers")
@@ -175,6 +216,7 @@ def load_looped_model(checkpoint, *, device, dtype):
         model = Qwen3_5ForCausalLM(config)
 
     weights = _checkpoint_state(checkpoint, device)
+    unpack_checkpoint(weights, raw, dtype)
     prefix = "model.language_model."
     canonical = {physical: layout.index(physical) for physical in layout}
     state, dropped = {}, []
@@ -308,7 +350,7 @@ class AceMusicFlashTransformersLM(LMStages):
     # One request at a time: this runtime runs a single sequence without batching.
     max_batch = 1
 
-    def __init__(self, checkpoint, *, device=None, dtype="bfloat16", context=CONTEXT):
+    def __init__(self, checkpoint, *, device=None, dtype="bfloat16", context=CONTEXT, depth=None):
         from transformers import AutoTokenizer
 
         self.dtype = SAMPLES[dtype]
@@ -316,17 +358,17 @@ class AceMusicFlashTransformersLM(LMStages):
             device or ("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
         )
         checkpoint = Path(checkpoint)
-        self.tokenizer = AutoTokenizer.from_pretrained(checkpoint, extra_special_tokens={})
+        self.tokenizer = AutoTokenizer.from_pretrained(checkpoint, extra_special_tokens={}, local_files_only=True)
         self.first, self.last = contract.validate_music_tokenizer(self.tokenizer)
         self.think_id = self.tokenizer.convert_tokens_to_ids("</think>")
         self.text_limit = self.tokenizer.convert_tokens_to_ids("<|endoftext|>")
         self.stops = contract.stop_token_ids(self.tokenizer)
         self.cot_stops = contract.cot_stop_token_ids(self.tokenizer)
-        self.loop_depth = loop_depth()
+        self.loop_depth = loop_depth() if depth is None else depth
         self.context = context
         self.weight_precision = {torch.bfloat16: "BF16", torch.float16: "F16", torch.float32: "FP32"}[self.dtype]
         log.info("building the Flash loop from {} onto {} as {}", checkpoint, self.device, self.weight_precision)
-        self.model, self.config = load_looped_model(checkpoint, device=self.device, dtype=self.dtype)
+        self.model, self.config = load_looped_model(checkpoint, device=self.device, dtype=self.dtype, depth=self.loop_depth)
         self.model.to(self.device)
         weights = sum(parameter.numel() * parameter.element_size() for parameter in self.model.parameters())
         log.info(
@@ -339,6 +381,7 @@ class AceMusicFlashTransformersLM(LMStages):
             self.context,
         )
         self.masks = {}
+        self.forward_lock = nullcontext()
 
     def mask(self, stage):
         """Tokens the stage may emit, as a boolean row of forbidden ids."""
@@ -378,14 +421,17 @@ class AceMusicFlashTransformersLM(LMStages):
         history = list(state["ids"])
         generator = torch.Generator(device=self.device).manual_seed(int(seed))
         cache = DynamicCache(config=self.config)
+        # Transformers 5.20 expects past_key_values, 5.27 prefers cache.
+        # Inspect the actual model instead of guessing from its package version.
+        cache_name = "cache" if "cache" in inspect.signature(self.model.forward).parameters else "past_key_values"
+        cache_args = {cache_name: cache, "use_cache": True, "logits_to_keep": 1}
         tokens = torch.tensor([prefix], dtype=torch.long, device=self.device)
         prefill_started = perf_counter()
         with torch.inference_mode():
             # Only the last position is sampled: the output head is the whole 1 GiB embedding
             # table, so asking for every prompt position would cost `seq * vocab` logits.
-            # ComfyUI modification. Transformers 5.20 Qwen3.5 reads past_key_values.
-            # A 'cache' kwarg is silently ignored and restarts positions at every token.
-            logits = self.model(input_ids=tokens, past_key_values=cache, use_cache=True, logits_to_keep=1).logits[0, -1].float()
+            with self.forward_lock:
+                logits = self.model(input_ids=tokens, **cache_args).logits[0, -1].float()
             if cache.get_seq_length() != len(prefix):
                 raise RuntimeError("Qwen3.5 did not retain the prompt cache. Check the bundled transformers version.")
             prefill = perf_counter() - prefill_started
@@ -427,9 +473,8 @@ class AceMusicFlashTransformersLM(LMStages):
                             return "stop", token
                 if index + 1 < remaining:
                     step = torch.tensor([[token]], dtype=torch.long, device=self.device)
-                    logits = (
-                        self.model(input_ids=step, past_key_values=cache, use_cache=True, logits_to_keep=1).logits[0, -1].float()
-                    )
+                    with self.forward_lock:
+                        logits = self.model(input_ids=step, **cache_args).logits[0, -1].float()
         return "length", None
 
     def close(self):

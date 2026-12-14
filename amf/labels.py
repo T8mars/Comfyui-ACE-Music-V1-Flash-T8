@@ -129,7 +129,7 @@ HELP = {
     "Cover": "Supply a score, an AUDIO connection or a session ID. Change the caption to rearrange the melody.",
     "Release": "Connect the session or export path to run this after the upstream task. Only the ACE engine is released.",
     "Diagnostics": "可接入加载节点的运行配置，检查指定目录和精度。按需加载可只检查而不启动模型。完整校验会读取所有模型文件。",
-    "Load": "Leave on demand to load only when a connected generation runs. Use auto for device and precision.",
+    "Load": "Choose comfy to run inside ComfyUI with host-managed memory. Auto prefers this mode on compatible hosts. Select vllm for the isolated backend.",
     "Sampling": "Zero means automatic for speed, length and step count. Leave CFG at 1 for PyTorch.",
     "Prompt": "Blank ID selects a random example or the newest matching saved prompt. Use * for random saved prompts.",
     "Plan": "Generate an arrangement plan only. Connect the plan to Preview as Text.",
@@ -169,7 +169,7 @@ HINTS = {
     "steps": "0 使用采样器默认步数。",
     "bpm": "0 自动选择速度。",
     "after": "连接上游的会话 ID 或导出路径，确保任务完成后再释放。",
-    "precision": "Transformers 使用 BF16。自动会优先选择已有权重。",
+    "precision": "comfy 可读 BF16、INT8、INT4。量化权重会在 CPU 展开为 BF16，需预留系统内存。",
 }
 ADVANCED = {
     "Load": {"models", "runtime", "precision", "device", "load"},
@@ -185,6 +185,8 @@ def configure(name, inputs):
             i.advanced = True
         if i.id in HINTS:
             i.tooltip = HINTS[i.id]
+        if name == "Load" and i.id == "runtime":
+            i.tooltip = "comfy 使用当前 ComfyUI 进程和显存管理。auto 优先使用兼容的宿主。vllm 等后端使用独立环境。"
         if name == "Prompt" and i.id == "keyword":
             i.tooltip = "搜索名称、描述、歌词、编号、语言、分类和风格。"
         if hasattr(i, "placeholder"):

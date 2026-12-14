@@ -187,7 +187,7 @@ def main():
         sheet()
     if args.notation:
         environment("notation", "3.13", ["music21==9.9.1", "verovio==6.4.1", "resvg-py==0.5.0"])
-    print("Runtime:", PYTHON, "installed" if PYTHON.exists() else "missing")
+    print("Optional isolated runtime:", PYTHON, "installed" if PYTHON.exists() else "unused in comfy mode")
 
 
 if __name__ == "__main__":

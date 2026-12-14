@@ -1,1 +1,1 @@
-"""Host-side integration. Inference dependencies are isolated in engine/."""
+"""ComfyUI integration with lazy access to the bundled inference code."""

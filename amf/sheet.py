@@ -8,9 +8,34 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import threading
+from importlib.util import find_spec
 
 from .assets import NO_WINDOW, RUNTIME
 from .prompts import clean_text
+
+_notation_lock = threading.Lock()
+
+
+def local_notation(abc, kind, target, page=1):
+    """Use compatible host libraries if present. Leave tools installed by --notation usable."""
+    required = ("music21", "verovio", "resvg_py") if kind == "staff" else ("music21",)
+    if not all(find_spec(name) is not None for name in required):
+        return False
+    with _notation_lock:
+        try:
+            from .notation import parse, render
+
+            song = parse(abc)
+            if kind in ("staff", "piano roll"):
+                render(song, kind, target, page)
+            else:
+                song.write(kind, fp=target)
+        except ImportError:
+            return False
+        except Exception as exc:
+            raise ValueError(f"ABC {kind}: {exc}") from exc
+    return True
 
 
 def roll(events, page, duration):
@@ -82,26 +107,29 @@ def preview(abc, view, page):
     if not abc or len(abc.encode()) > 250000 or re.search(r"(?im)^\s*(?:%%|I:\s*)abc-include", abc):
         raise ValueError("请提供有效的 ABC 乐谱，最大 250 KB，不能引用外部文件。")
     py = RUNTIME / "notation" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    if not py.exists():
-        raise RuntimeError("乐谱预览需要可选组件，请在插件目录执行 python setup.py --notation")
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp)
-        src = folder / "score.abc"
-        src.write_text(abc.strip() + "\n", "utf-8")
-        proc = subprocess.run(
-            [str(py), str(Path(__file__).with_name("notation.py")), str(src), view, temp, str(page)],
-            cwd=temp,
-            capture_output=True,
-            stdin=subprocess.DEVNULL,
-            timeout=90,
-            creationflags=NO_WINDOW,
-            env=dict(os.environ, PYTHONUTF8="1", PYTHONNOUSERSITE="1"),
-        )
-        if proc.returncode:
-            raise ValueError(
-                "ABC 乐谱预览失败，请检查乐谱、页码和 --notation 环境。\n"
-                + proc.stderr.decode("utf-8", "replace")[-440:]
+        if view not in ("staff", "piano roll"):
+            raise ValueError("Unknown score view")
+        if not local_notation(abc, view, folder, page):
+            if not py.exists():
+                raise RuntimeError("请在 ComfyUI 安装 music21、verovio、resvg-py，或运行 python setup.py --notation")
+            src = folder / "score.abc"
+            src.write_text(abc.strip() + "\n", "utf-8")
+            proc = subprocess.run(
+                [str(py), str(Path(__file__).with_name("notation.py")), str(src), view, temp, str(page)],
+                cwd=temp,
+                capture_output=True,
+                stdin=subprocess.DEVNULL,
+                timeout=90,
+                creationflags=NO_WINDOW,
+                env=dict(os.environ, PYTHONUTF8="1", PYTHONNOUSERSITE="1"),
             )
+            if proc.returncode:
+                raise ValueError(
+                    "ABC 乐谱预览失败，请检查乐谱、页码和 --notation 环境。\n"
+                    + proc.stderr.decode("utf-8", "replace")[-440:]
+                )
         data = json.loads((folder / "guide.json").read_text("utf-8"))
         events = data["events"]
         duration = data["duration"]

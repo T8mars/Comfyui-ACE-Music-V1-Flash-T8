@@ -12,7 +12,7 @@ from .assets import Download
 from .media import Media
 from .profile import Profiles
 from .prompts import clean_text, retake_prefix, validate_sampling, validate_score
-from .runtime import Executor, capabilities, inactive_options, preflight, resolve
+from .runtime import capabilities, inactive_options, open_executor, preflight, resolve
 from .store import TERMINAL, Store, encode, key
 
 
@@ -94,7 +94,7 @@ def warnings_for(request, options):
 
 
 class Controller(Media, Profiles):
-    def __init__(self, folder, *, factory=Executor, check=preflight):
+    def __init__(self, folder, *, factory=open_executor, check=preflight):
         self.store = Store(folder)
         self.out = self.store.root
         self.lock = self.store.lock

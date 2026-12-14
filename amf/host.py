@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import threading
 from contextvars import ContextVar
 from pathlib import Path
@@ -23,10 +24,11 @@ from .assets import (
     model_roots,
     recommend,
 )
-from .controller import Controller
+from .controller import Controller, same_options
 from .media import sheet_root, convert_score
+from . import native as host_runtime
 from .profile import markdown
-from .runtime import model_status, resolve
+from .runtime import inactive_options, model_status, resolve
 
 _guard = threading.RLock()
 _services = {}
@@ -155,10 +157,12 @@ def diagnostics(c, verify=False, runtime=None):
         else:
             cfg, source = resolve(c.settings()), "settings"
         state = c.snapshot()
+        active = c.config is not None and same_options(c.config, cfg, inactive_options(cfg))
         errors = c.report_errors.copy()
     log = c.out / "engine.log"
     tail = ""
-    if log.exists():
+    native = cfg["runtime"] == "comfy"
+    if not native and log.exists():
         try:
             with log.open("rb") as f:
                 f.seek(max(0, log.stat().st_size - 6400))
@@ -166,9 +170,14 @@ def diagnostics(c, verify=False, runtime=None):
         except OSError as exc:
             tail = str(exc)
     model = model_status(cfg, verify)
+    issues = host_runtime.host_issues() if native or "comfy.model_management" in sys.modules else []
     return dict(
-        python=str(PYTHON),
-        installed=PYTHON.is_file(),
+        python=sys.executable if native else str(PYTHON),
+        installed=not issues if native else PYTHON.is_file(),
+        in_process=native,
+        dependency_issues=issues,
+        comfy_available="comfy.model_management" in sys.modules and not issues,
+        model_management=state.get("model_management") if native and active else None,
         config_source=source,
         readiness=state["readiness"],
         config=cfg,
@@ -186,7 +195,7 @@ def dispatch(owner, path, method, q, data, headers):
     s = c.store
     post = method == "POST"
     if path == "identity" and not post:
-        return {"service": "comfyui-amf", "version": "1.1.14"}
+        return {"service": "comfyui-amf", "version": "1.2.0"}
     if path == "info" and not post:
         return c.snapshot()
     if path == "startup" and not post:
@@ -362,6 +371,35 @@ async def serve(request):
         return web.json_response(dict(error=str(exc), install=install), status=status)
 
 
+def mark_prompt(payload):
+    prompt = payload.get("prompt") or {}
+    if not any(str(n.get("class_type", "")).startswith("AMF_") for n in prompt.values()):
+        return payload
+
+    if not isinstance(payload.get("extra_data"), dict):
+        payload["extra_data"] = {}
+    extra = payload["extra_data"]
+    if not isinstance(extra.get("extra_pnginfo"), dict):
+        extra["extra_pnginfo"] = {}
+    metadata = extra["extra_pnginfo"]
+    metadata["_amf_user"] = _scope.get()
+
+    # ComfyUI broadcasts progress for clientless API runs but sends no matching
+    # completion. An open copy of that workflow can then ignore its own previews.
+    workflow = metadata.get("workflow")
+    stamp = payload.get("workflow_metadata")
+    if payload.get("client_id") is None and (
+        (isinstance(workflow, dict) and workflow.get("id"))
+        or (isinstance(stamp, dict) and stamp.get("workflow_id"))
+    ):
+        # Keep the request headless. Comfy copies a top-level client_id (even
+        # null) over extra_data, so remove only an explicit null here.
+        payload.pop("client_id", None)
+        if extra.get("client_id") is None:
+            extra["client_id"] = f"amf-api-{uuid4().hex}"
+    return payload
+
+
 def register(server):
     import folder_paths
 
@@ -381,17 +419,6 @@ def register(server):
             return await handler(request)
         finally:
             _scope.reset(marker)
-
-    def mark_prompt(payload):
-        if any(str(n.get("class_type", "")).startswith("AMF_") for n in (payload.get("prompt") or {}).values()):
-            if not isinstance(payload.get("extra_data"), dict):
-                payload["extra_data"] = {}
-            extra = payload["extra_data"]
-            if not isinstance(extra.get("extra_pnginfo"), dict):
-                extra["extra_pnginfo"] = {}
-            metadata = extra["extra_pnginfo"]
-            metadata["_amf_user"] = _scope.get()
-        return payload
 
     server.app.middlewares.append(scope)
     server.add_on_prompt_handler(mark_prompt)

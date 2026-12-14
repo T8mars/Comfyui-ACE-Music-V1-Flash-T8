@@ -6,6 +6,7 @@ import json
 import pytest
 
 from amf.assets import ROOT
+from amf.host import mark_prompt
 from amf.labels import TITLES
 from amf.controller import Controller, user_options
 from amf.store import Store
@@ -18,6 +19,40 @@ def test_native_registration():
     host = (ROOT / "amf/host.py").read_text("utf-8")
     assert "studio" not in host and "index.html" not in host
     assert "PromptServer" not in (ROOT / "amf/nodes.py").read_text("utf-8")
+
+
+@pytest.mark.parametrize("explicit_stamp", [False, True])
+def test_headless_workflow_progress_is_not_broadcast(explicit_stamp):
+    def submit():
+        payload = {"prompt": {"3": {"class_type": "AMF_ScorePreview"}}}
+        if explicit_stamp:
+            payload.update(workflow_metadata={"workflow_id": "lesson"}, client_id=None)
+        else:
+            payload["extra_data"] = {"extra_pnginfo": {"workflow": {"id": "lesson"}}}
+        mark_prompt(payload)
+        assert "client_id" not in payload
+        extra = payload["extra_data"]
+        assert extra["extra_pnginfo"]["_amf_user"] == "default"
+        if not explicit_stamp:
+            assert extra["extra_pnginfo"]["workflow"] == {"id": "lesson"}
+        client = extra["client_id"]
+        assert client and mark_prompt(payload)["extra_data"]["client_id"] == client
+        return client
+
+    assert submit() != submit()
+
+
+def test_prompt_routing_preserves_explicit_clients_and_unrelated_graphs():
+    graph = {"1": {"class_type": "AMF_Transcribe"}}
+    stamp = {"workflow_id": "lesson"}
+    browser = dict(prompt=graph, workflow_metadata=stamp, client_id="browser")
+    assert mark_prompt(browser)["client_id"] == "browser"
+    assert "client_id" not in browser["extra_data"]
+    api = dict(prompt=graph, workflow_metadata=stamp, extra_data={"client_id": "api"})
+    assert mark_prompt(api)["extra_data"]["client_id"] == "api"
+    assert "client_id" not in mark_prompt({"prompt": graph})["extra_data"]
+    other = {"prompt": {"1": {"class_type": "PreviewImage"}}, "workflow_metadata": stamp}
+    assert "extra_data" not in mark_prompt(other)
 
 
 def test_localized_nodes():

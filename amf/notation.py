@@ -1,4 +1,4 @@
-"""ABC export and native preview. Run only in the optional notation environment."""
+"""ABC export and preview for the host or the optional notation environment."""
 
 from __future__ import annotations
 import sys

@@ -1,4 +1,4 @@
-"""Native ComfyUI V3 nodes. All model imports and GPU allocation stay in the private runtime."""
+"""Native ComfyUI V3 nodes. Model imports are deferred until requested."""
 
 from __future__ import annotations
 
@@ -108,7 +108,7 @@ class Load(LiveNode):
             "Load models",
             [
                 combo("models", ["auto", *map(str, model_roots())]),
-                combo("runtime", ["auto", "vllm", "transformers", "nanovllm", "mlx", "cpp"]),
+                combo("runtime", ["auto", "comfy", "vllm", "transformers", "nanovllm", "mlx", "cpp"]),
                 combo("precision", ["auto", *FOLDERS]),
                 combo("audio_backend", ["auto", "pytorch", "mlx", "cpp"]),
                 combo("device", ["auto", "cuda", "cpu", "mps", "musa"]),

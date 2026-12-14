@@ -286,6 +286,8 @@ class Profiles:
             if self.snapshot()["busy"] or self.warm_waiters or self.info["readiness"] == "warming":
                 raise RuntimeError("Wait for the current task before profiling")
             engine = self.open_engine()
+            if self.config and self.config.get("runtime") == "comfy":
+                raise ValueError("The cross-backend benchmark needs an isolated runtime. Select vllm or transformers.")
             selection = engine.call("profile_validate", choice) if choice is not None else None
             pid = uuid4().hex
             folder = self.report_dir / pid

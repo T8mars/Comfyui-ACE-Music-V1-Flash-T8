@@ -10,7 +10,8 @@ The host extension, process supervision, local store, ComfyUI routes and workflo
 adapters are separate integration code.
 The bundled sources include local changes for deferred warmup, bounded mastering,
 Qwen cache handling, SDPA defaults, notation repair, audio input validation and resampling, legacy checkpoint recovery
-and bundled test workers.
+and bundled test workers. The ComfyUI adapter adds in-process model management,
+host-controlled weight paging, grouped INT4/INT8 decoding and local dependency fallbacks.
 
 ACE Music v1 Flash is licensed under the ACE Music v1 Flash Community License Agreement, Copyright © 2026 TimeDomain, Inc. All Rights Reserved.
 See licenses/ACE-Music-Community.txt. Model weights are obtained separately.

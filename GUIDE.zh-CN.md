@@ -14,16 +14,21 @@
 **从 1.0 升级**　关闭 ComfyUI，先备份原插件中的 `.runtime`。建议把旧插件文件夹移出 `custom_nodes`，再放入新版。将原有 `.runtime` 放回同一绝对路径，或通过 `AMF_HOME` 使用现有环境。不要同时加载两份插件。刷新浏览器后打开新版模板。旧版仅放置单个生成节点的工作流需接入预览或保存才能执行。
 
 1. 按照[安装说明](README.md)通过管理器或 Git 安装，节点目录位于 `ComfyUI/custom_nodes/`。确认该目录的下一层能直接看到 `__init__.py`。使用支持 V3 扩展的 ComfyUI。本机测试版本为 0.48.0。
-2. 先查看[权重许可](licenses/ACE-Music-Community.txt)。在插件目录打开终端，用可运行 pip 的常规 Python 3.10+ 执行下列命令。示例使用 Windows NVIDIA 与 INT8。
+2. 先查看[权重许可](licenses/ACE-Music-Community.txt)。在插件目录打开终端，将下列 `python` 换为 ComfyUI 使用的解释器。手动安装执行第一行，已有模型时跳过第二行。Windows 便携版通常使用整合包中的 `python_embeded\python.exe`。
 
 ```powershell
-python setup.py --install --backend vllm --download --precision int8 --verify --notation
+python -m pip install -r requirements.txt
+python setup.py --download --precision bf16 --verify
 ```
 
 3. 重启 ComfyUI 并刷新页面。节点在 `audio/ACE Music Flash` 下。导入 [11 环境检查](examples/11-diagnostics.json) 并运行，在右侧「预览任意」文本框查看 `installed` 和 `model.ready`。
-4. 只安装过 INT8 时，工作流 12 所用的 Transformers 还需要 BF16。可用 `python setup.py --download --precision bf16 --verify` 补齐。
+4. 在「加载模型」把运行配置设为 `comfy`，或打开 [12 低显存示例](examples/12-staged-low-memory.json)。诊断中的 `in_process: true` 表示 ACE 将使用当前 ComfyUI 进程。想看实际显存模式时，可将加载方式改为 `load now` 后连到「环境检查」，查看 `model_management.device`、`patcher` 和 `dynamic`。
 
-安装器复用 uv 或引导安装至本目录，通过 `engine/uv.lock` 建立 Python 3.13 推理环境。Windows 的 PyTorch 与 vLLM 共用锁定依赖。ComfyUI 自身的 Torch 无需重装。基础权重磁盘占用约为 INT8 8.63 GiB、BF16 9.83 GiB，另需预留运行环境、编译缓存、可选模型和曲库空间。压缩包不含权重。
+**主进程模式**　`auto` 优先复用支持 Qwen3.5 的 ComfyUI 环境。明确选择 `comfy` 可以禁止回退到其他推理进程。缺少依赖时查看 `dependency_issues`。不强制升级已有的 Torch、NumPy 或 Transformers。仅当计划缺少歌词语言且未安装可选的 py3langid 时，按文字特征估计语言，拉丁字母默认按英文处理。
+
+模型先在 CPU 建立。语言模型、提示词编码器、歌词编码器、DiT 和解码器分别交给 ComfyUI 管理，推理时按阶段调用。动态显存由宿主决定，普通 ModelPatcher 和 CPU 也能运行。选择 `low_vram=on` 可在阶段切换及任务结束时主动卸载。主进程每次处理一首，批量任务依次执行。INT4、INT8 是磁盘权重格式，加载时会在 CPU 上展开成 BF16，需要足够的系统内存。基础权重磁盘占用约为 INT8 8.63 GiB、BF16 9.83 GiB。
+
+**兼容旧配置**　`vllm`、`transformers`、`nanovllm`、`mlx`、`cpp` 仍是隔离后端。需要原生量化、独立性能测试、DSpark 或不便调整旧版 Transformers 时，可沿用原安装。Windows NVIDIA 可运行 `python setup.py --install --backend vllm`，安装器通过 uv 和 `engine/uv.lock` 准备独立环境。显式选择隔离后端的旧工作流保留原行为。
 
 | 任务 | 在插件目录执行 |
 |---|---|
@@ -31,7 +36,7 @@ python setup.py --install --backend vllm --download --precision int8 --verify --
 | 已有本地权重，只验证 | `python setup.py --verify --precision int8` |
 | 额外安装低显存权重 | `python setup.py --download --precision int4 --verify` |
 | 为指定精度准备 vLLM 草稿模型 | `python setup.py --download --prepare-drafter --precision int8` |
-| 谱面预览、导出 MIDI 和 MusicXML | `python setup.py --notation`。从旧版升级也需再运行一次，新增 Verovio 与 resvg-py |
+| 谱面预览、导出 MIDI 和 MusicXML | 优先复用宿主的 music21，五线谱另需 verovio 和 resvg-py。可在宿主执行 `python -m pip install music21 verovio resvg-py`，或用 `python setup.py --notation` 独立安装 |
 | 参考音频自动转谱 | `python setup.py --transcription`，另装 Python 3.11 CPU 环境和两套非商用模型 |
 
 **检查指定模型**　打开 [11 环境检查](examples/11-diagnostics.json)，把「加载模型」的运行配置输出连到「环境检查」新增的可选输入。加载方式选 `on demand`，就能在加载模型前核对目录、设备和精度。报告中的 `config_source` 为 `node` 时检查连线配置，未接线时按当前运行配置（`active`）或已保存设置（`settings`）检查。`readiness` 表示当前执行器状态，`model.ready` 表示所选文件通过了本次检查。
@@ -72,7 +77,7 @@ python setup.py --verify --precision int8
 | `AMF_Export` | WAV、FLAC、MP3、ABC、MIDI、MusicXML 或 JSON | 02、03、06、10、12、14 |
 | `AMF_Artwork` | 生成曲目封面或接入 IMAGE 替换，输出 IMAGE | 09 |
 | `AMF_Diagnostics` | 查看运行时、模型、校验结果和日志 | 11 |
-| `AMF_Release` | 释放当前用户的插件推理进程，忙时拒绝。可把导出路径连到 after | 12 |
+| `AMF_Release` | 释放当前用户的 ACE 模型或其独立执行器，保留 ComfyUI。忙时拒绝，可把导出路径连到 after | 12 |
 | `AMF_History` | 按关键字、状态、序号查找并直接输出会话 ID、描述、歌词和谱面 | 07、08、09 |
 | `AMF_Library` | 列出、重命名、评分、管理歌单和工作区、查看收藏、导入兼容存档 | 16 |
 | `AMF_ScorePreview` | 按页输出五线谱或钢琴卷帘 IMAGE、合成导听 AUDIO 和总页数 | 15 |
@@ -126,7 +131,7 @@ python setup.py --verify --precision int8
 | `loop_depth`、`redo`、`score_batch` | 模型循环深度 1–3，默认 2。接缝重算 12/16/32，写谱批次 4/8 |
 | `staged`、`low_vram`、`decoder_half`、`split_vocab` | 分阶段、低显存、半精度解码、拆分词表。最后一项可能限制并发 |
 | `kv_mib`、`gpu_share`、`audio_gib` | KV 缓存、vLLM 显存比例与音频预算，0 交给运行时。显存紧张先将批次、并发降至 1，再尝试分阶段 |
-| `runtime`、`precision`、`drafter` | Transformers 用 BF16。vLLM 可按硬件选择量化格式。启用草稿前为所选精度准备缓存。其他平台状态见验证报告 |
+| `runtime`、`precision`、`drafter` | comfy 支持 BF16、INT8、INT4 文件，使用 BF16 计算。独立 Transformers 用 BF16。vLLM 可按硬件选择量化格式。启用草稿前为所选精度准备缓存 |
 
 ## 脚本和 HTTP
 
@@ -144,11 +149,12 @@ python tools/amf_cli.py --url $base release
 将尖括号及内容替换为实际完整 ID。还可使用 `upload`、`score`、`get`、`events`、`pause`、`resume`、`stop`、`wait`、`retake`、`diagnostics` 和 `history`。导出目标应为新文件。
 
 - 调用原生队列时，读取 `examples/api/*.json`，将对象包在 `{"prompt": ...}` 中 POST 到 `/api/prompt`，随后 GET `/api/history/{prompt_id}`。画布 JSON 位于上一级目录。
+- 脚本如需接收实时进度，请使用自己的 WebSocket 连接，并在提交时填入对应的 `client_id`。带工作流 ID 且未指定客户端的 ACE 任务会单独处理进度，避免占用已打开画布的预览。
 - 插件专用前缀为 `/api/amf/api/`。GET `info`、`diagnostics`、`settings`，POST `model/wake`、`shutdown`。POST `sessions` 接受 [单曲请求](examples/input/request.json)，返回 `id` 与 `batch`。
 - GET `sessions/{id}` 与 `sessions/{id}/events?since=0` 查询状态和事件，每页最多 256 条。若 `more` 为真，下次请求用 `next_since` 作为 `since`，即使任务已经结束也可继续取完余下事件。GET `sessions/{id}/pcm?start=0&end=48000&mix=preview` 获取一秒小端 float32 交错双声道，区间左闭右开。单次最多 32 秒。
 - POST `sessions/{id}/pause`、`resume`、`stop` 传空 JSON 对象。POST `sessions/{id}/retake` 传 `{"seconds":30,"seed":456}` 或 `abc_prefix`。GET `sessions/{id}/flac` 等下载相应资产。
 
-**性能测试与报告**　通过本机 API 操作，沿用当前 ComfyUI 用户的曲库。性能测试可能加载模型并占用显存，先等生成队列空闲。
+**性能测试与报告**　跨后端性能测试需要独立执行器。通过本机 API 操作，沿用当前 ComfyUI 用户的曲库。性能测试可能加载模型并占用显存，先等生成队列空闲。
 
 - GET `profile/options` 查看可用设备与曲目。POST `profile` 传 `{}` 运行默认四曲，传 `{"full":true}` 请求全量测试。自定义 `selection` 使用返回的设备 ID、曲目 ID、精度、模式和并发数。请传 JSON 布尔值，字符串 `"false"` 或空选择对象会被拒绝。
 - GET `profile?id=<报告ID>` 查看进度。POST `profile/stop` 传 `{"id":"<报告ID>"}` 请求停止。等状态离开 `running` 再启动模型或提交生成。重启后遗留的未完成报告将显示 `interrupted`，已保存的样本仍可查看。
@@ -156,12 +162,13 @@ python tools/amf_cli.py --url $base release
 
 ## 数据与排错
 
+- **任务已完成，画布预览仍为空白**　如果右侧任务列表已有缩略图，先点该任务的「… → 查看资产」取回结果。若标题一直停在 100%，保存未完成的编辑后刷新页面。也可选择「在新标签页中读取工作流」，按需重新运行副本。重新运行会再次执行生成和导出步骤。
 - `AMF_HOME` 指定隔离环境根目录，默认在插件的 `.runtime`。`AMF_PYTHON` 可指向自管执行器 Python。`AMF_UV` 指向现有 uv。`AMF_SHEETSAGE2` 指向转谱环境根目录。
 - `AMF_DATA` 指定曲库根目录，普通安装默认在 ComfyUI 用户目录的 `__amf` 下。每个用户有自己的 SQLite 索引、会话、PCM、检查点和 `engine.log`。旧版导入读取当前曲库中兼容的 `versions/<id>/` 存档。请先备份再迁移。
 - `AMF_Export` 写到 ComfyUI 输出目录下的 `ACE-Music`，默认附带 JSON。原生 SaveAudio 遵循宿主路径和编码。导出母带与流式试听的增益可能不同。单独保存导出文件无法代替完整会话备份。
 - 升级后首次读取母带或导出音频时会重新生成旧缓存。若原始 PCM 缺失或长度不符，请从备份恢复该会话。`report_errors` 列出读取性能报告时遇到的问题，损坏的报告保留在曲库的 `profiles` 目录。
 - 封面损坏时会尝试使用自动封面，并保留用户上传的原文件。连接新的 IMAGE 到封面节点即可更换。重复提交相同的封面会复用当前文件，曲库中的更新时间保持不变。
-- 加载慢时先查环境检查节点报告中的日志。若显存不足，释放本插件的模型，检查其他显存占用，再降低预算或更换精度。工作流 12 需要 BF16 和较多系统内存。跨后端和批次不保证逐样本复现。
+- 主进程的运行日志见 ComfyUI 控制台。显存不足时优先用工作流 12，开启分阶段和低显存。主进程不使用独立执行器的预算、词表拆分和编译开关。跨后端和批次不保证逐样本复现。
 - 本地 API 沿用 ComfyUI 用户上下文。请只在可信环境使用。宿主输出目录和历史记录可能携带作品信息，请勿公开。一个曲库目录只能由一个插件实例持有。
 - 卸载时先停止任务、释放引擎、关闭 ComfyUI。备份曲库、作品及需要保留的 `.runtime`，再移除自定义节点目录。设在插件目录外的模型和数据独立保留。
 

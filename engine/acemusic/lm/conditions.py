@@ -110,7 +110,16 @@ def dit_language(planned: Any, lyrics: str) -> str:
     if first and first not in ("unknown", "und", "zxx", "None", "none", "null", "N/A"):
         return first
     if _identifier is None:
-        from py3langid.langid import MODEL_FILE, LanguageIdentifier
+        try:
+            from py3langid.langid import MODEL_FILE, LanguageIdentifier
+        except (ImportError, AttributeError):
+            # The optional classifier requires numpy 2. Avoid upgrading the host
+            # just to fill an absent language in a plan.
+            for code, pattern in (("ja", "[ぁ-ヿ]"), ("ko", "[가-힣]"), ("zh", "[㐀-鿿]"),
+                                  ("ru", "[А-я]"), ("ar", "[؀-ۿ]"), ("hi", "[ऀ-ॿ]")):
+                if re.search(pattern, words):
+                    return code
+            return "en"
 
         _identifier = LanguageIdentifier.from_pickled_model(MODEL_FILE, norm_probs=True)
         _identifier.set_languages(list(TRAINING_LANGUAGES))

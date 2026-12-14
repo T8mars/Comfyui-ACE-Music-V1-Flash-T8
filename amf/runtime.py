@@ -1,4 +1,4 @@
-"""Local executor transport and deployment choices. No HTTP daemon, no global Python imports."""
+"""Select the in-process ComfyUI backend or an explicitly isolated worker."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from .assets import (
     inspect_models,
     recommend,
 )
+from . import native as host_runtime
 
 LIMIT = 4 * 1024 * 1024
 
@@ -42,6 +43,11 @@ def _numeric(name, value, minimum, maximum, *, integer=False):
 
 
 def resolve(config, hw=None):
+    native = host_runtime.prefer_host(config)
+    if native:
+        # ComfyUI owns visibility, including the logical CUDA indices and --cpu.
+        # Do not call nvidia-smi or size the model from a transient free-memory reading.
+        hw = {"gpus": []}
     if hw is None:
         hw = {"gpus": []} if config.get("device") == "cpu" else hardware()
     gpu = _numeric("gpu", config.get("gpu", 0), 0, 63, integer=True)
@@ -53,7 +59,17 @@ def resolve(config, hw=None):
         raise ValueError(f"找不到 GPU {gpu}，检测到的设备编号为 {available}。")
     auto = recommend(device)
     choice = {**auto, **{k: v for k, v in config.items() if v is not None and v != "auto"}}
-    if choice.get("device") == "cpu" and config.get("runtime", "auto") == "auto":
+    if native:
+        if config.get("precision", "auto") not in ("auto", "bf16", "int8", "int4"):
+            raise ValueError("ComfyUI supports BF16, INT8 and INT4 weights. Use vllm for FP8 or MXFP8.")
+        if config.get("audio_backend", "auto") not in ("auto", "pytorch"):
+            raise ValueError("ComfyUI requires PyTorch audio")
+        if choice.get("compile_audio") == "on" or choice.get("split_vocab") is True:
+            raise ValueError("ComfyUI mode uses eager PyTorch with a single vocabulary. Choose auto or off.")
+        choice.update(runtime="comfy", tier="ComfyUI", audio_backend="pytorch")
+        if config.get("decoder_half", "auto") == "auto":
+            choice["decoder_half"] = True
+    elif choice.get("device") == "cpu" and config.get("runtime", "auto") == "auto":
         choice.update(runtime="transformers", precision="bf16")
     lm = choice["runtime"]
     audio = choice.get("audio_backend", "mlx" if lm == "mlx" else "cpp" if lm == "cpp" else "pytorch")
@@ -79,7 +95,7 @@ def resolve(config, hw=None):
                 choice.pop(name)
     if choice.get("compile_audio", "auto") not in ("auto", "on", "off"):
         raise ValueError("Invalid compilation mode")
-    if lm not in ("mlx", "vllm", "transformers", "nanovllm", "cpp") or audio not in ("mlx", "pytorch", "cpp"):
+    if lm not in ("comfy", "mlx", "vllm", "transformers", "nanovllm", "cpp") or audio not in ("mlx", "pytorch", "cpp"):
         raise ValueError("Unknown inference backend")
     if (
         not isinstance(precision, str)
@@ -96,7 +112,7 @@ def resolve(config, hw=None):
         raise ValueError("This backend supports 4, 8 or 16 bits only")
     disk = "bf16" if lm in ("cpp", "mlx") else precision
     candidates = [disk]
-    if config.get("precision", "auto") == "auto" and lm in ("vllm", "nanovllm"):
+    if config.get("precision", "auto") == "auto" and lm in ("comfy", "vllm", "nanovllm"):
         candidates.extend(p for p in ("int8", "int4", "bf16") if p != disk)
     draft = bool(choice.get("drafter", False))
     folder, disk = select_weights(config.get("models"), candidates, draft, prepared=draft and lm == "vllm")
@@ -129,6 +145,8 @@ def inactive_options(cfg):
     ignored = {"fingerprint", "mode", "tier"}
     if cfg.get("runtime") != "vllm":
         ignored.update(("kv_mib", "gpu_share"))
+    if cfg.get("runtime") == "comfy":
+        ignored.add("audio_gib")
     if cfg.get("runtime") not in ("mlx", "cpp") or not cfg.get("drafter"):
         ignored.update(("draft_text", "draft_music"))
     if cfg.get("device") == "cpu":
@@ -137,6 +155,8 @@ def inactive_options(cfg):
 
 
 def command(cfg):
+    if cfg["runtime"] == "comfy":
+        raise ValueError("In-process ComfyUI inference has no worker command")
     root = Path(cfg["models"])
     lm = cfg["runtime"]
     audio = cfg["audio_backend"]
@@ -209,7 +229,11 @@ def model_status(cfg, verify=False):
 
 
 def preflight(cfg, verify=False):
-    if not PYTHON.is_file():
+    if cfg["runtime"] == "comfy":
+        issues = host_runtime.host_issues()
+        if issues:
+            raise RuntimeError("ComfyUI Python: " + " / ".join(issues))
+    elif not PYTHON.is_file():
         raise RuntimeError(f"ACE runtime missing: {PYTHON}. Run python setup.py --install")
     check = model_status(cfg, verify)
     if not check["ready"]:
@@ -219,6 +243,12 @@ def preflight(cfg, verify=False):
             + (". " + check["hint"] if check.get("hint") else "")
         )
     return check["fingerprint"]
+
+
+def open_executor(out, cfg):
+    if cfg["runtime"] == "comfy":
+        return host_runtime.NativeExecutor(out, cfg)
+    return Executor(out, cfg)
 
 
 class WindowsJob:

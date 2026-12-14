@@ -16,15 +16,21 @@
 git clone https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8.git ace-music-v1-flash-t8
 ```
 
-2. 打开节点目录，用支持 pip 的 Python 3.10+ 安装独立推理环境。以下配置适用于 Windows、NVIDIA 显卡和 INT8 权重。权重约需 8.63 GiB，环境及缓存需另留空间。
+2. 在节点目录使用 **ComfyUI 自己的 Python**。手动安装时运行第一行，缺少权重时运行第二行。已有模型可放在 `ComfyUI/models/ace_music_v1_flash/`，或将 `AMF_MODELS` 指向含 `config.json`、`dit/`、`decoder/` 和语言模型的目录。
 
 ```bash
-python setup.py --install --backend vllm --download --precision int8 --verify --notation
+python -m pip install -r requirements.txt
+python setup.py --download --precision bf16 --verify
 ```
 
-3. 重启 ComfyUI，导入 [11 环境检查](examples/11-diagnostics.json)。确认 `installed` 和 `model.ready` 均为 `true`。打开 [01 快速生成](examples/01-quick-start.json)，填写风格和歌词，点击运行。纯器乐请留空歌词。
+3. 重启 ComfyUI，运行 [11 环境检查](examples/11-diagnostics.json)。核对 `installed`、`model.ready` 和 `in_process`。打开 [01 快速生成](examples/01-quick-start.json) 输入风格与歌词，纯器乐留空歌词。
 
-已下载模型时，将 `AMF_MODELS` 指向含 `config.json`、`dit/`、`decoder/` 和语言模型子目录的根目录，安装时省略 `--download`。详见 [模型目录和精度选择](https://huggingface.co/t8star/ACE-Music-V1-Flash-Comfy)。
+### 主进程推理与显存
+
+「加载模型」的运行配置选 **`comfy`**，或直接打开 [12 低显存工作流](examples/12-staged-low-memory.json)。生成使用 ComfyUI 当前进程、PyTorch 和模型管理器。宿主启用动态显存时跟随宿主，旧版使用常规 ModelPatcher。加载后可在环境检查的 `model_management` 中核对实际设备和 `dynamic`。
+
+- `auto` 优先使用兼容的宿主。需要支持 Qwen3.5 的 Transformers。插件不会自动替换 Torch、CUDA、NumPy 或 Transformers。宿主依赖不兼容时，已有独立环境可继续使用。明确选 `comfy` 时不会切换到子进程。
+- 主进程支持 [BF16、INT8、INT4 权重](https://huggingface.co/t8star/ACE-Music-V1-Flash-Comfy)。INT8 和 INT4 在 CPU 展开为 BF16 后计算，需预留系统内存。需要原生低位推理、FP8 或草稿加速时可选独立 vLLM。转谱等可选组件见[安装手册](GUIDE.zh-CN.md)。
 
 ## 常用工作流
 

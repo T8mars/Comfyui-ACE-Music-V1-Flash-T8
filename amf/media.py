@@ -19,6 +19,7 @@ from uuid import uuid4
 from .assets import NO_WINDOW, RUNTIME
 from .exports import ExportAsset
 from .prompts import clean_text
+from .sheet import local_notation
 from .store import TERMINAL, encode
 
 
@@ -34,7 +35,13 @@ def convert_score(abc, kind):
     if re.search(r"(?im)^\s*(?:%%|I:\s*)abc-include", abc):
         raise ValueError("External ABC includes are not supported")
     name = {"midi": "abc2midi", "musicxml": "abc2xml"}[kind]
-    exe = os.environ.get("ACEMUSIC_" + name.upper()) or shutil.which(name)
+    exe = os.environ.get("ACEMUSIC_" + name.upper())
+    if not exe:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / ("song.mid" if kind == "midi" else "song.musicxml")
+            if local_notation(abc, kind, target):
+                return target.read_bytes()
+        exe = shutil.which(name)
     notation = RUNTIME / "notation" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if not exe and not notation.exists():
         raise FileNotFoundError(f"Run python setup.py --notation, install {name} or set ACEMUSIC_{name.upper()}")

@@ -62,5 +62,7 @@ def get_logger(component: str):
     return logger.bind(component=component)
 
 
-# Until an entry point configures this process, print nothing.
-logger.remove()
+# Only the isolated entry point owns Loguru's process-wide sinks. Never
+# remove ComfyUI's (or another extension's) handlers when embedded.
+if __name__.startswith("acemusic."):
+    logger.remove()

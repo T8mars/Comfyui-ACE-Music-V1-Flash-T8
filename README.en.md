@@ -16,15 +16,21 @@ Generate songs from prompts and lyrics, edit ABC scores, or rearrange a referenc
 git clone https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8.git ace-music-v1-flash-t8
 ```
 
-2. Open the node directory. Use Python 3.10+ with pip to set up the isolated inference environment. This example targets Windows with an NVIDIA GPU. INT8 weights require about 8.63 GiB of disk space, plus space for the environment and caches.
+2. Open the node directory and use **ComfyUI's own Python**. Run the first command for manual installation and the second only if you need the weights. Existing models can go under `ComfyUI/models/ace_music_v1_flash/`. Alternatively, set `AMF_MODELS` to the directory containing `config.json`, `dit/`, `decoder/` and the language model.
 
 ```bash
-python setup.py --install --backend vllm --download --precision int8 --verify --notation
+python -m pip install -r requirements.txt
+python setup.py --download --precision bf16 --verify
 ```
 
-3. Restart ComfyUI. Run [11 Diagnostics](examples/11-diagnostics.json) and check that `installed` and `model.ready` are both `true`. Open [01 Quick start](examples/01-quick-start.json), enter a style and lyrics, then run the graph. Leave the lyrics blank for instrumental music.
+3. Restart ComfyUI. Run [11 Diagnostics](examples/11-diagnostics.json) and check `installed`, `model.ready` and `in_process`. Open [01 Quick start](examples/01-quick-start.json) and enter a style and lyrics. Leave lyrics blank for instrumental music.
 
-If you already have the weights, set `AMF_MODELS` to the folder containing `config.json`, `dit/`, `decoder/` and your language model directory. Omit `--download` during setup. See [model layout and precision options](https://huggingface.co/t8star/ACE-Music-V1-Flash-Comfy).
+### In-process generation and memory management
+
+Select **`comfy`** in Load models or open [12 Low memory](examples/12-staged-low-memory.json). Generation uses ComfyUI's process, PyTorch and model manager. The node follows the host's dynamic VRAM setting and falls back to the standard ModelPatcher on older builds. After loading, check `model_management` in Diagnostics for the actual device and `dynamic` flag.
+
+- `auto` prefers a compatible host. Transformers must support Qwen3.5. The node leaves Torch, CUDA, NumPy and Transformers versions unchanged. Existing isolated installations remain available for incompatible hosts. Explicit `comfy` mode never starts an inference subprocess.
+- [BF16, INT8 and INT4 checkpoints](https://huggingface.co/t8star/ACE-Music-V1-Flash-Comfy) work in process. INT8 and INT4 files expand to BF16 in system memory. For native quantized inference, FP8 or speculative decoding, use the separate vLLM backend with `python setup.py --install --backend vllm`. Audio transcription still uses an optional isolated environment.
 
 ## Workflows
 

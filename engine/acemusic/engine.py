@@ -212,23 +212,26 @@ class Executor:
         """Forward loader measurements; the service owns their public snapshot."""
         self.publish(dict(version=PROTOCOL, kind=event["event"], data=event))
 
+    def build_pipeline(self):
+        commands = (
+            json.loads(self.args.commands.read_text(encoding="utf-8"))
+            if self.args.commands
+            else worker_commands(self.args)
+        )
+        return Pipeline(
+            commands, self.root.parent / "logs", staged=self.args.staged, on_load=self.report_load, quiet=True
+        )
+
     def bootstrap(self):
         warm = None
         # Detect hardware alongside loading; slow system tools must not delay inference.
         Thread(target=self.report_hardware, daemon=True).start()
         log.info("loading the models for the service")
         try:
-            commands = (
-                json.loads(self.args.commands.read_text(encoding="utf-8"))
-                if self.args.commands
-                else worker_commands(self.args)
-            )
-            self.pipeline = Pipeline(
-                commands, self.root.parent / "logs", staged=self.args.staged, on_load=self.report_load, quiet=True
-            )
+            self.pipeline = self.build_pipeline()
             # ComfyUI modification. On-demand nodes may load without rendering a hidden
             # 51.2 s song. Never publish "ready" before all resident workers acknowledge.
-            if os.getenv("AMF_LOAD_ONLY") == "1":
+            if getattr(self.args, "load_only", os.getenv("AMF_LOAD_ONLY") == "1"):
                 for worker in dict.fromkeys(self.pipeline.workers.values()):
                     worker.wait_ready()
                 self.refresh_info()
