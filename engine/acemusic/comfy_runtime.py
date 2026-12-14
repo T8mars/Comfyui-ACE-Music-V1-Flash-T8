@@ -130,7 +130,9 @@ class Language:
         from .backend.pytorch.lm_transformers import AceMusicFlashTransformersLM
 
         self.memory = memory
-        self.lm = AceMusicFlashTransformersLM(args.target, device="cpu", depth=args.config["loop_depth"])
+        self.lm = AceMusicFlashTransformersLM(
+            args.target, device="cpu", depth=args.config["loop_depth"], residency=memory,
+        )
         self.lm.device = memory.device
         # In streaming mode the audio thread can request new patchers while
         # the LM is still decoding. Only change residency between model calls.
@@ -292,6 +294,10 @@ class ComfyPipeline(Pipeline):
 
 
 class ComfyExecutor(Executor):
+    def host_transcriber(self, folder):
+        from .cover.host_transcription import choose
+        return choose(folder)
+
     def report_hardware(self):
         # ComfyUI already selected the visible device. Never start a hardware probe.
         pass
@@ -302,11 +308,18 @@ class ComfyExecutor(Executor):
         except (ImportError, AttributeError) as exc:
             raise RuntimeError(f"Check ComfyUI torch and Transformers Qwen3.5 compatibility: {exc}") from exc
         memory = pipeline.memory
+        from .backend.pytorch.packed import PackedLinear
+
+        packed = [m for m in memory.models["lm"].model.modules() if isinstance(m, PackedLinear)]
         self.info["model_management"] = dict(
             device=str(memory.device),
             patcher=type(memory.models["lm"]).__name__,
             dynamic=bool(getattr(memory.models["lm"], "is_dynamic", lambda: False)()),
             checkpoint=self.args.config["disk_precision"],
-            lm_compute="bf16",
+            lm_compute=("tiled_bf16" if any(m.kernel == "tiled" for m in packed)
+                        else f"w{packed[0].bits}a16" if packed else "bf16"),
+            packed_projections=len(packed),
+            packed_kernels=sorted({m.kernel for m in packed}),
+            packed_bytes=sum(m.weight.nbytes + m.groups.nbytes for m in packed),
         )
         return pipeline

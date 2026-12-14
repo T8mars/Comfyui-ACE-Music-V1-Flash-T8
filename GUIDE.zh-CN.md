@@ -26,9 +26,15 @@ python setup.py --download --precision bf16 --verify
 
 **主进程模式**　`auto` 优先复用支持 Qwen3.5 的 ComfyUI 环境。明确选择 `comfy` 可以禁止回退到其他推理进程。缺少依赖时查看 `dependency_issues`。不强制升级已有的 Torch、NumPy 或 Transformers。仅当计划缺少歌词语言且未安装可选的 py3langid 时，按文字特征估计语言，拉丁字母默认按英文处理。
 
-模型先在 CPU 建立。语言模型、提示词编码器、歌词编码器、DiT 和解码器分别交给 ComfyUI 管理，推理时按阶段调用。动态显存由宿主决定，普通 ModelPatcher 和 CPU 也能运行。选择 `low_vram=on` 可在阶段切换及任务结束时主动卸载。主进程每次处理一首，批量任务依次执行。INT4、INT8 是磁盘权重格式，加载时会在 CPU 上展开成 BF16，需要足够的系统内存。基础权重磁盘占用约为 INT8 8.63 GiB、BF16 9.83 GiB。
+模型先在 CPU 建立。语言模型、提示词编码器、歌词编码器、DiT 和解码器分别交给 ComfyUI 管理，推理时按阶段调用。动态显存由宿主决定，普通 ModelPatcher 和 CPU 也能运行。选择 `low_vram=on` 可在阶段切换及任务结束时主动卸载。主进程每次处理一首，批量任务依次执行。基础权重磁盘占用约为 INT8 8.63 GiB、BF16 9.83 GiB。
 
-**兼容旧配置**　`vllm`、`transformers`、`nanovllm`、`mlx`、`cpp` 仍是隔离后端。需要原生量化、独立性能测试、DSpark 或不便调整旧版 Transformers 时，可沿用原安装。Windows NVIDIA 可运行 `python setup.py --install --backend vllm`，安装器通过 uv 和 `engine/uv.lock` 准备独立环境。显式选择隔离后端的旧工作流保留原行为。
+**量化推理**　选择 `int4` 或 `int8` 后，语言模型的 186 个量化投影保留压缩权重，激活值使用 BF16。环境检查的 `model_management` 会列出 `packed_projections`、`packed_bytes` 和 `packed_kernels`。
+
+- `w4a16` 使用 PyTorch 的 `int4pack` 内核。
+- `w8a16` 把每个 INT8 值无损拆成高低两组 4 位编码，用 `int4pack_x2` 计算，保留 8 位权重的取值范围。
+- 缺少兼容内核时，`tiled_bf16` 每次解码至多 128 行。词嵌入、非量化层、DiT 和音频解码器另计。显存和速度还取决于设备、分页和音频长度。部分 CPU 上低位计算会较慢。
+
+**兼容旧配置**　`vllm`、`transformers`、`nanovllm`、`mlx`、`cpp` 仍是隔离后端。需要 FP8、独立性能测试、DSpark 或不便调整旧版 Transformers 时，可沿用原安装。Windows NVIDIA 可运行 `python setup.py --install --backend vllm`，安装器通过 uv 和 `engine/uv.lock` 准备独立环境。显式选择隔离后端的旧工作流保留原行为。
 
 | 任务 | 在插件目录执行 |
 |---|---|
@@ -37,7 +43,21 @@ python setup.py --download --precision bf16 --verify
 | 额外安装低显存权重 | `python setup.py --download --precision int4 --verify` |
 | 为指定精度准备 vLLM 草稿模型 | `python setup.py --download --prepare-drafter --precision int8` |
 | 谱面预览、导出 MIDI 和 MusicXML | 优先复用宿主的 music21，五线谱另需 verovio 和 resvg-py。可在宿主执行 `python -m pip install music21 verovio resvg-py`，或用 `python setup.py --notation` 独立安装 |
-| 参考音频自动转谱 | `python setup.py --transcription`，另装 Python 3.11 CPU 环境和两套非商用模型 |
+| 主进程转谱 | 确认安装下方依赖，再运行 `python setup.py --transcription-host` |
+| 旧版独立转谱 | `python setup.py --transcription`，保留原 Python 3.11 CPU 环境安装方式 |
+
+<a id="host-transcription"></a>
+
+**主进程转谱**　在 ComfyUI 使用的 Python 中确认 `import torchaudio` 成功。若缺少该组件，请安装与现有 PyTorch 和设备匹配的 torchaudio。然后在节点目录运行以下命令。
+
+```bash
+python -m pip install mir_eval pretty_midi mido
+python setup.py --transcription-host
+```
+
+安装器会复用或下载固定版本的 SheetSage2 和 MERT-v2-FullSong。这两套模型标注 CC BY-NC 4.0，须单独遵守许可。默认放在 `.runtime/sheetsage2/`，也可以用 `AMF_SHEETSAGE2` 指向同时包含 `SheetSage2/` 和 `MERT-v2-FullSong/` 的根目录。无需复制原有权重。
+
+重启后在示例 11 查看 `transcription.in_process` 和 `transcription.ready`。运行时会校验本地模型代码，在 CPU 读取录音并生成乐谱。默认 `AMF_TRANSCRIPTION=auto` 优先选主进程，缺少可选依赖且已有独立环境时可复用旧环境。要禁止转谱启动子进程，启动前设置 `AMF_TRANSCRIPTION=host`，音乐生成选 `comfy`。旧版独立环境可使用 `AMF_TRANSCRIPTION=isolated`。已有 ABC 可直接输入改编节点。
 
 **检查指定模型**　打开 [11 环境检查](examples/11-diagnostics.json)，把「加载模型」的运行配置输出连到「环境检查」新增的可选输入。加载方式选 `on demand`，就能在加载模型前核对目录、设备和精度。报告中的 `config_source` 为 `node` 时检查连线配置，未接线时按当前运行配置（`active`）或已保存设置（`settings`）检查。`readiness` 表示当前执行器状态，`model.ready` 表示所选文件通过了本次检查。
 
@@ -131,7 +151,7 @@ python setup.py --verify --precision int8
 | `loop_depth`、`redo`、`score_batch` | 模型循环深度 1–3，默认 2。接缝重算 12/16/32，写谱批次 4/8 |
 | `staged`、`low_vram`、`decoder_half`、`split_vocab` | 分阶段、低显存、半精度解码、拆分词表。最后一项可能限制并发 |
 | `kv_mib`、`gpu_share`、`audio_gib` | KV 缓存、vLLM 显存比例与音频预算，0 交给运行时。显存紧张先将批次、并发降至 1，再尝试分阶段 |
-| `runtime`、`precision`、`drafter` | comfy 支持 BF16、INT8、INT4 文件，使用 BF16 计算。独立 Transformers 用 BF16。vLLM 可按硬件选择量化格式。启用草稿前为所选精度准备缓存 |
+| `runtime`、`precision`、`drafter` | comfy 支持 BF16、INT8、INT4，量化层保留压缩权重。独立 Transformers 用 BF16。vLLM 可按硬件选择量化格式。启用草稿前为所选精度准备缓存 |
 
 ## 脚本和 HTTP
 

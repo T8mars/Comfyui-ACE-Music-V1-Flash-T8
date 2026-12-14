@@ -29,8 +29,9 @@ python setup.py --download --precision bf16 --verify
 
 「加载模型」的运行配置选 **`comfy`**，或直接打开 [12 低显存工作流](examples/12-staged-low-memory.json)。生成使用 ComfyUI 当前进程、PyTorch 和模型管理器。宿主启用动态显存时跟随宿主，旧版使用常规 ModelPatcher。加载后可在环境检查的 `model_management` 中核对实际设备和 `dynamic`。
 
-- `auto` 优先使用兼容的宿主。需要支持 Qwen3.5 的 Transformers。插件不会自动替换 Torch、CUDA、NumPy 或 Transformers。宿主依赖不兼容时，已有独立环境可继续使用。明确选 `comfy` 时不会切换到子进程。
-- 主进程支持 [BF16、INT8、INT4 权重](https://huggingface.co/t8star/ACE-Music-V1-Flash-Comfy)。INT8 和 INT4 在 CPU 展开为 BF16 后计算，需预留系统内存。需要原生低位推理、FP8 或草稿加速时可选独立 vLLM。转谱等可选组件见[安装手册](GUIDE.zh-CN.md)。
+- `auto` 优先使用兼容的宿主。需要支持 Qwen3.5 的 Transformers。插件不会自动替换 Torch、CUDA、NumPy 或 Transformers。宿主依赖不兼容时，已有独立环境可继续使用。明确选 `comfy` 时音乐生成始终在主进程执行。
+- 主进程支持 [BF16、INT8、INT4 权重](https://huggingface.co/t8star/ACE-Music-V1-Flash-Comfy)。语言模型的 INT4、INT8 投影保留压缩权重，兼容设备使用 PyTorch 低位内核，其他设备按小块计算。加载后查看 `model_management.lm_compute` 和 `packed_kernels`。
+- **可选转谱**　在 ComfyUI 的 Python 中准备与 Torch 兼容的 torchaudio，运行 `python -m pip install mir_eval pretty_midi mido` 和 `python setup.py --transcription-host`。SheetSage2 在主进程用 CPU 转谱，复用现有模型。[配置与授权说明](GUIDE.zh-CN.md#host-transcription)
 
 ## 常用工作流
 
@@ -38,7 +39,7 @@ python setup.py --download --precision bf16 --verify
 | --- | --- |
 | 中文演唱与批量生成 | [17 中文演唱](examples/17-chinese-vocal.json) · [06 中文批量](examples/06-batch-chinese.json) |
 | 编辑和预览乐谱 | [04 编辑 ABC](examples/04-edit-abc.json) · [15 乐谱试听](examples/15-sheet-and-audio.json) |
-| 从参考音频改编 | [05 转谱与改编](examples/05-transcribe-cover.json)，需另运行 `python setup.py --transcription` |
+| 从参考音频改编 | [05 转谱与改编](examples/05-transcribe-cover.json)，需安装上方可选转谱组件 |
 | 分段创作 | [07 恢复](examples/07-resume.json) · [08 从时间或小节重做](examples/08-retake.json) · [14 等待与导出](examples/14-wait-and-export.json) |
 
 [API 工作流](examples/api) · [验证记录](VALIDATION.md) · [问题反馈](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/issues)

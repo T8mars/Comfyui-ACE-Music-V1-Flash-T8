@@ -158,8 +158,8 @@ def _unpack(words, bits):
     return (((words.unsqueeze(-1) >> shifts) & mask) - (1 << (bits - 1))).to(torch.int8).flatten(-2)
 
 
-def unpack_checkpoint(state, config, dtype):
-    """Expand the released grouped W4A16/W8A16 files once, on CPU, one projection at a time."""
+def unpack_checkpoint(state, config, dtype, *, keep_projection=None):
+    """Validate grouped projections. Hand packed codes to the host or expand for legacy workers."""
     quant = config.get("quantization_config")
     if not quant:
         return
@@ -177,19 +177,27 @@ def unpack_checkpoint(state, config, dtype):
         packed = state.pop(name)
         scale = state.pop(key + "_scale")
         zero = state.pop(key + "_zero_point", None)
-        if (cols % 32 or packed.shape != (rows, cols * bits // 32) or scale.shape != (rows, cols // 32)
+        if (rows <= 0 or cols <= 0 or cols % 32 or packed.dtype != torch.int32
+                or packed.shape != (rows, cols * bits // 32) or scale.shape != (rows, cols // 32)
                 or (zero is None) != bool(spec.get("symmetric")) or key in state):
             raise ValueError(f"Invalid packed projection: {key}")
-        values = _unpack(packed, bits).to(dtype).view(rows, cols // 32, 32)
+        offsets = None
         if zero is not None:
             offsets = _unpack(zero.T, bits).T
             if offsets.shape != scale.shape:
                 raise ValueError(f"Invalid packed zero points: {key}")
+        if keep_projection is not None:
+            if (offsets is None) != (bits == 8):
+                raise ValueError(f"Expected asymmetric INT4 or symmetric INT8: {key}")
+            keep_projection(key, packed, bits, scale.to(dtype), offsets)
+            continue
+        values = _unpack(packed, bits).to(dtype).view(rows, cols // 32, 32)
+        if offsets is not None:
             values.sub_(offsets.unsqueeze(-1))
         state[key] = values.mul_(scale.unsqueeze(-1)).view(rows, cols)
 
 
-def load_looped_model(checkpoint, *, device, dtype, depth=None):
+def load_looped_model(checkpoint, *, device, dtype, depth=None, residency=None):
     """Build the released text checkpoint as a looped ``Qwen3_5ForCausalLM``.
 
     The checkpoint is the multimodal Qwen3.5 wrapper's text tower (``model.language_model.*``)
@@ -216,11 +224,17 @@ def load_looped_model(checkpoint, *, device, dtype, depth=None):
         model = Qwen3_5ForCausalLM(config)
 
     weights = _checkpoint_state(checkpoint, device)
-    unpack_checkpoint(weights, raw, dtype)
+    projections = {}
+
+    def keep_projection(key, words, bits, scale, offsets):
+        from .packed import PackedLinear
+        projections[key] = PackedLinear(words, bits, scale, offsets, residency.device, residency.ops)
+
+    unpack_checkpoint(weights, raw, dtype, keep_projection=keep_projection if residency else None)
     prefix = "model.language_model."
     canonical = {physical: layout.index(physical) for physical in layout}
     state, dropped = {}, []
-    for name, value in weights.items():
+    for name in (*weights, *projections):
         if name.startswith("model.visual."):
             # A checkpoint saved from the multimodal wrapper: this runtime runs the text tower.
             continue
@@ -231,7 +245,17 @@ def load_looped_model(checkpoint, *, device, dtype, depth=None):
         match = re.match(r"layers\.(\d+)\.(.+)$", rest)
         # Only the first visit of a shared core layer is loaded; the second is aliased below.
         key = f"model.layers.{canonical[int(match[1])]}.{match[2]}" if match else f"model.{rest}"
-        state[key] = value.to(dtype)
+        if name in projections:
+            path = key.removesuffix(".weight")
+            parent, _, attr = path.rpartition(".")
+            target = model.get_submodule(path)
+            packed = projections[name]
+            if (not isinstance(target, nn.Linear) or target.bias is not None or
+                    target.weight.shape != (packed.out_features, packed.in_features)):
+                raise ValueError(f"Packed projection does not match {path}")
+            setattr(model.get_submodule(parent), attr, packed)
+        else:
+            state[key] = weights[name].to(dtype)
     if dropped:
         raise ValueError(f"the checkpoint holds weights this runtime does not use: {sorted(dropped)[:4]}")
     result = model.load_state_dict(state, strict=False, assign=True)
@@ -245,6 +269,12 @@ def load_looped_model(checkpoint, *, device, dtype, depth=None):
         if logical == first:
             continue
         # The same weights, and the same linear modules, at a second cache slot.
+        if projections:
+            from .packed import PackedLinear
+            for name, layer in layers[first].named_modules():
+                if isinstance(layer, PackedLinear):
+                    parent, _, attr = name.rpartition(".")
+                    setattr(layers[logical].get_submodule(parent), attr, layer)
         for name, parameter in layers[first].named_parameters():
             module_name, _, leaf = name.rpartition(".")
             layers[logical].get_submodule(module_name).register_parameter(leaf, parameter)
@@ -350,7 +380,7 @@ class AceMusicFlashTransformersLM(LMStages):
     # One request at a time: this runtime runs a single sequence without batching.
     max_batch = 1
 
-    def __init__(self, checkpoint, *, device=None, dtype="bfloat16", context=CONTEXT, depth=None):
+    def __init__(self, checkpoint, *, device=None, dtype="bfloat16", context=CONTEXT, depth=None, residency=None):
         from transformers import AutoTokenizer
 
         self.dtype = SAMPLES[dtype]
@@ -367,10 +397,17 @@ class AceMusicFlashTransformersLM(LMStages):
         self.loop_depth = loop_depth() if depth is None else depth
         self.context = context
         self.weight_precision = {torch.bfloat16: "BF16", torch.float16: "F16", torch.float32: "FP32"}[self.dtype]
-        log.info("building the Flash loop from {} onto {} as {}", checkpoint, self.device, self.weight_precision)
-        self.model, self.config = load_looped_model(checkpoint, device=self.device, dtype=self.dtype, depth=self.loop_depth)
+        log.info("building the Flash loop from {} onto {} with {} activations", checkpoint, self.device, self.weight_precision)
+        self.model, self.config = load_looped_model(
+            checkpoint, device=self.device, dtype=self.dtype, depth=self.loop_depth, residency=residency,
+        )
         self.model.to(self.device)
-        weights = sum(parameter.numel() * parameter.element_size() for parameter in self.model.parameters())
+        if residency:
+            from .packed import PackedLinear
+            packed = [m for m in self.model.modules() if isinstance(m, PackedLinear)]
+            if packed:
+                self.weight_precision = f"W{packed[0].bits}A16"
+        weights = sum(p.nbytes for p in (*self.model.parameters(), *self.model.buffers()))
         log.info(
             "language model ready: {} logical layers over {} physical, {}, {:.2f} GiB of weights on {}, context {}",
             self.config.num_hidden_layers,

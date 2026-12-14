@@ -125,7 +125,7 @@ HELP = {
     "ReadSession": "Read a saved song or the available audio of a running job without generating again.",
     "ScoreEditor": "The edited ABC overrides the original. Clear edited ABC to restore the original.",
     "ScorePreview": "Connect to Preview Image and Preview Audio. Uses a simple synthesized guide. Run setup.py --notation first.",
-    "Transcribe": "Connect Load Audio or Record Audio, or supply a saved session. Audio transcription requires setup.py --transcription.",
+    "Transcribe": "Connect Load Audio or Record Audio, or supply a session. For in-process SheetSage2 use python setup.py --transcription-host.",
     "Cover": "Supply a score, an AUDIO connection or a session ID. Change the caption to rearrange the melody.",
     "Release": "Connect the session or export path to run this after the upstream task. Only the ACE engine is released.",
     "Diagnostics": "可接入加载节点的运行配置，检查指定目录和精度。按需加载可只检查而不启动模型。完整校验会读取所有模型文件。",
@@ -169,7 +169,7 @@ HINTS = {
     "steps": "0 使用采样器默认步数。",
     "bpm": "0 自动选择速度。",
     "after": "连接上游的会话 ID 或导出路径，确保任务完成后再释放。",
-    "precision": "comfy 可读 BF16、INT8、INT4。量化权重会在 CPU 展开为 BF16，需预留系统内存。",
+    "precision": "comfy 支持 BF16、INT8 和 INT4。量化投影保留压缩权重，环境检查可查看实际使用的计算内核。",
 }
 ADVANCED = {
     "Load": {"models", "runtime", "precision", "device", "load"},

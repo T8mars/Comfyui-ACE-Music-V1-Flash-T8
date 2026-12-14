@@ -187,6 +187,7 @@ def diagnostics(c, verify=False, runtime=None):
         report_errors=errors,
         log=tail,
         transcriber=str(sheet_root()),
+        transcription=host_runtime.transcription_status(sheet_root()) if native else dict(in_process=False),
     )
 
 
@@ -195,7 +196,7 @@ def dispatch(owner, path, method, q, data, headers):
     s = c.store
     post = method == "POST"
     if path == "identity" and not post:
-        return {"service": "comfyui-amf", "version": "1.2.0"}
+        return {"service": "comfyui-amf", "version": "1.3.0"}
     if path == "info" and not post:
         return c.snapshot()
     if path == "startup" and not post:

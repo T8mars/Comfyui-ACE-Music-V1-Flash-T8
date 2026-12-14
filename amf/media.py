@@ -168,7 +168,8 @@ class Media:
         if folder and Path(folder).expanduser().resolve() != expected:
             raise ValueError("Only the local folder configured with AMF_SHEETSAGE2 can be executed")
         if not expected.is_dir():
-            return dict(ready=False, folder=str(expected), device="", error="Install SheetSage2 first")
+            return dict(ready=False, folder=str(expected), device="",
+                        error="Install SheetSage2 first. Run python setup.py --transcription-host in ComfyUI Python.")
         with self.media() as e:
             return e.call("cover_check", dict(folder=str(expected)))
 
@@ -191,8 +192,9 @@ class Media:
             raise ValueError("Wait for the song to finish before transcription")
         if not self.store._has_recording(job, False):
             raise ValueError("Stored PCM is missing or incomplete. Restore the recording before transcription.")
-        if not self.sheet_status().get("ready"):
-            raise RuntimeError("Install SheetSage2 first")
+        status = self.sheet_status()
+        if not status.get("ready"):
+            raise RuntimeError(status.get("error") or "Install SheetSage2 first")
         root = sheet_root()
         versions = [
             (str(f.relative_to(root)), f.stat().st_size, f.stat().st_mtime_ns)
@@ -200,7 +202,7 @@ class Media:
             for f in sorted((root / sub).rglob("*"))
             if f.is_file() and f.suffix in (".safetensors", ".pt", ".bin", ".ckpt", ".json")
         ]
-        identity = job.get("audio_hash", sid) + encode(versions)
+        identity = job.get("audio_hash", sid) + encode([versions, bool(status.get("in_process"))])
         cache = "transcription:" + hashlib.sha256(identity.encode()).hexdigest()
         with self.media() as e:
             result = self.store.read(cache)

@@ -29,8 +29,9 @@ python setup.py --download --precision bf16 --verify
 
 Select **`comfy`** in Load models or open [12 Low memory](examples/12-staged-low-memory.json). Generation uses ComfyUI's process, PyTorch and model manager. The node follows the host's dynamic VRAM setting and falls back to the standard ModelPatcher on older builds. After loading, check `model_management` in Diagnostics for the actual device and `dynamic` flag.
 
-- `auto` prefers a compatible host. Transformers must support Qwen3.5. The node leaves Torch, CUDA, NumPy and Transformers versions unchanged. Existing isolated installations remain available for incompatible hosts. Explicit `comfy` mode never starts an inference subprocess.
-- [BF16, INT8 and INT4 checkpoints](https://huggingface.co/t8star/ACE-Music-V1-Flash-Comfy) work in process. INT8 and INT4 files expand to BF16 in system memory. For native quantized inference, FP8 or speculative decoding, use the separate vLLM backend with `python setup.py --install --backend vllm`. Audio transcription still uses an optional isolated environment.
+- `auto` prefers a compatible host. Transformers must support Qwen3.5. The node leaves Torch, CUDA, NumPy and Transformers versions unchanged. Existing isolated installations remain available for incompatible hosts. Music generation stays in the host when you select `comfy`.
+- [BF16, INT8 and INT4 checkpoints](https://huggingface.co/t8star/ACE-Music-V1-Flash-Comfy) work in process. Quantized LM projections stay packed. Compatible PyTorch builds use packed kernels with BF16 activations. Other devices use bounded tiles. Check `model_management.lm_compute` and `packed_kernels` after loading.
+- **Optional transcription** uses the host CPU. With a compatible torchaudio installed, run `python -m pip install mir_eval pretty_midi mido` and `python setup.py --transcription-host` in ComfyUI's Python. Set `AMF_SHEETSAGE2` to reuse the directory containing both model folders. Set `AMF_TRANSCRIPTION=host` to require in-process transcription. Existing isolated installations remain available in auto mode.
 
 ## Workflows
 
@@ -38,7 +39,7 @@ Select **`comfy`** in Load models or open [12 Low memory](examples/12-staged-low
 | --- | --- |
 | Vocals and batches | [17 Chinese vocals](examples/17-chinese-vocal.json) · [06 Batch generation](examples/06-batch-chinese.json) |
 | Score editing and playback | [04 Edit ABC](examples/04-edit-abc.json) · [15 Preview a score](examples/15-sheet-and-audio.json) |
-| Rearrange a recording | [05 Transcribe and cover](examples/05-transcribe-cover.json) requires `python setup.py --transcription` |
+| Rearrange a recording | [05 Transcribe and cover](examples/05-transcribe-cover.json) requires the optional transcription components |
 | Continue an existing song | [07 Resume](examples/07-resume.json) · [08 Retake by time or bar](examples/08-retake.json) · [14 Wait and export](examples/14-wait-and-export.json) |
 
 [API workflows](examples/api) · [Validation notes](VALIDATION.md) · [Report an issue](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/issues)

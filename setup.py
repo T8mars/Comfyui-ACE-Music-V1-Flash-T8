@@ -1,4 +1,4 @@
-"""ACE Music · https://acemusic.ai · Build isolated environments. Nothing is installed into ComfyUI's interpreter."""
+"""ACE Music · https://acemusic.ai · Download host models or build optional isolated environments."""
 
 from __future__ import annotations
 
@@ -71,6 +71,29 @@ def environment(name, python, requirements, cpu=False):
     return dest / PY
 
 
+def host_sheet():
+    """Fetch pinned snapshots with ComfyUI's own Python. Never install or replace PyTorch."""
+    from engine.acemusic.cover.host_transcription import check_files, status
+
+    folder = Path(os.getenv("AMF_SHEETSAGE2", RUNTIME / "sheetsage2")).expanduser().resolve()
+    print("Optional CC BY-NC 4.0 transcription models:", folder)
+    try:
+        check_files(folder)
+    except (OSError, ValueError):
+        from huggingface_hub import snapshot_download
+
+        for name, revision in SHEETS.items():
+            snapshot_download(
+                "m-a-p/" + name, revision=revision, local_dir=str(folder / name),
+                allow_patterns=["*.py", "*.safetensors", "*.json", "*.txt", "LICENSE*", "*.md"],
+                ignore_patterns=["benchmarks/*", "render_assets/*", "assets/*", "tests/*"],
+            )
+    report = status(folder, probe=True)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    if not report["ready"]:
+        raise SystemExit(report["error"])
+
+
 def sheet():
     print("Installing optional CC BY-NC 4.0 transcription models", flush=True)
     python = environment("fetch", "3.13", ["huggingface-hub==0.36.0"])
@@ -107,7 +130,10 @@ def main():
     parser.add_argument("--drafter", action="store_true", help="Include the optional DSpark drafter")
     parser.add_argument("--prepare-drafter", action="store_true", help="Build local vLLM drafter cache")
     parser.add_argument(
-        "--transcription", action="store_true", help="Install optional CC BY-NC 4.0 SheetSage2 and MERT"
+        "--transcription", action="store_true", help="Install isolated CC BY-NC 4.0 SheetSage2 and MERT"
+    )
+    parser.add_argument(
+        "--transcription-host", action="store_true", help="Download and check SheetSage2 and MERT for ComfyUI Python"
     )
     parser.add_argument("--notation", action="store_true", help="Install optional ABC to MIDI/MusicXML fallback")
     parser.add_argument("--verify", action="store_true", help="Check model hashes without downloading")
@@ -116,6 +142,10 @@ def main():
     if args.models:
         os.environ["AMF_MODELS"] = str(args.models.expanduser().resolve())
     RUNTIME.mkdir(parents=True, exist_ok=True)
+    if args.transcription_host:
+        host_sheet()
+        if not any((args.install, args.download, args.prepare_drafter, args.transcription, args.notation, args.verify)):
+            return
     gpu = next(iter(hardware()["gpus"]), {})
     rec = recommend(gpu)
     print(json.dumps({"runtime": str(RUNTIME), "device": gpu, "recommended": rec}, ensure_ascii=False))

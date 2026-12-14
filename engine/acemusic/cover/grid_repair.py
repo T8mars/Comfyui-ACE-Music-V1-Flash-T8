@@ -4,11 +4,17 @@ from pathlib import Path
 import sys
 
 
-def rebuild(model_root, folder):
+def rebuild(model_root, folder, *, notation=None):
     import pretty_midi
 
-    sys.path.insert(0, str(Path(model_root).resolve()))
-    from SheetSage2 import notation_sheetsage2 as notation
+    if notation is None:
+        # The isolated runner imports the installed model. Host mode passes
+        # the module already loaded by Transformers and never edits sys.path.
+        sys.path.insert(0, str(Path(model_root).resolve()))
+        try:
+            from SheetSage2 import notation_sheetsage2 as notation
+        finally:
+            sys.path.pop(0)
 
     beats = notation.read_beats(folder / "beat.lab")
     measures, _ = notation.infer_measures(beats, meter_conflict="infer")

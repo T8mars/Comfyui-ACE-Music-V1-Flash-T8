@@ -667,6 +667,9 @@ class Executor:
             result["restore_error"] = "Could not restore the resident models; check the service log"
         return result
 
+    def host_transcriber(self, folder):
+        return None
+
     def media(self, op, data):
         # These are computations over Rust-selected files, with no library/settings writes.
         from .audio_output import (
@@ -680,7 +683,10 @@ class Executor:
 
         if op == "cover_check":
             folder = Path(data["folder"]).expanduser().resolve()
-            result = {"folder": str(folder), "python": str(environment_python(folder))}
+            host = self.host_transcriber(folder)
+            if host is not None:
+                return host
+            result = {"folder": str(folder), "python": str(environment_python(folder)), "in_process": False}
             try:
                 report = SheetSage2().run(folder, "--check")
                 result.update(report, ready=bool(report.get("ok")))
@@ -743,15 +749,17 @@ class Executor:
                     }
             folder = self.root.parent / "cover-sources" / data["id"]
             folder.mkdir(parents=True, exist_ok=True)
-            source = folder / "song.flac"
-            write_audio(audio, source, "flac")
-            result = SheetSage2().run(
-                Path(data["folder"]),
-                "--audio",
-                str(source),
-                "--out",
-                str(folder / "sheetsage2"),
-            )
+            root = Path(data["folder"]).expanduser().resolve()
+            host = self.host_transcriber(root)
+            if host is not None:
+                if not host["ready"]:
+                    raise RuntimeError(host["error"])
+                from .cover.host_transcription import transcribe
+                result = transcribe(root, audio, folder / "sheetsage2")
+            else:
+                source = folder / "song.flac"
+                write_audio(audio, source, "flac")
+                result = SheetSage2().run(root, "--audio", str(source), "--out", str(folder / "sheetsage2"))
             if result.get("abc_error") or not result.get("abc"):
                 raise ValueError(f"SheetSage2 wrote no score: {result.get('abc_error') or 'no ABC'}")
             return {

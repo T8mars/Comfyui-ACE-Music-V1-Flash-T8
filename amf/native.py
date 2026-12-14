@@ -13,6 +13,19 @@ from types import SimpleNamespace
 from .assets import FOLDERS, PYTHON
 
 
+def transcription_status(folder):
+    """Report host availability without loading the transcription model or starting a worker."""
+    parent = __package__.rpartition(".")[0]
+    module = import_module(f"{parent + '.' if parent else ''}engine.acemusic.cover.host_transcription")
+    try:
+        report = module.choose(folder, probe=False)
+    except ValueError as exc:
+        return dict(ready=False, error=str(exc))
+    if report is not None:
+        return report
+    return dict(in_process=False, folder=str(folder), mode="isolated")
+
+
 def host_issues():
     issues = []
     for name in ("torch", "safetensors", "numpy", "scipy", "yaml", "soundfile", "tinytag", "loguru"):
