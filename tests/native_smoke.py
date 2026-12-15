@@ -15,7 +15,7 @@ if users:
 api = base + "api/amf/api/"
 schema = s.get(base + "api/object_info").json()
 nodes = {k: v for k, v in schema.items() if k.startswith("AMF_")}
-assert len(nodes) == 21
+assert len(nodes) == 30
 assert not nodes["AMF_Generate"]["output_node"]
 assert not any(n["deprecated"] for n in nodes.values() if "deprecated" in n)
 assert not any("/amf.js" in u for u in s.get(base + "api/extensions").json())

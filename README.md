@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md)　|　[模型下载](https://huggingface.co/t8star/ACE-Music-V1-Flash-Comfy) · [工作流](examples) · [使用手册](GUIDE.zh-CN.md)
 
-通过 21 个原生 ComfyUI 节点使用 [ACE Music](https://acemusic.ai) v1 Flash。用文字和歌词生成歌曲，编辑 ABC 乐谱，或从已有录音转谱改编。17 组示例工作流覆盖生成、试听、暂停续作、局部重做和导出。
+通过 30 个原生 ComfyUI 节点使用 [ACE Music](https://acemusic.ai) v1 Flash。用文字和歌词生成歌曲，编辑 ABC 乐谱，或从已有录音转谱改编。25 组示例工作流覆盖生成、试听、暂停续作、局部重做、导出和 LoRA 微调。
 
 ![ComfyUI 中文演唱工作流](samples/ComfyUI.png)
 
@@ -43,6 +43,18 @@ python setup.py --download --precision bf16 --verify
 | 分段创作 | [07 恢复](examples/07-resume.json) · [08 从时间或小节重做](examples/08-retake.json) · [14 等待与导出](examples/14-wait-and-export.json) |
 
 [API 工作流](examples/api) · [验证记录](VALIDATION.md) · [问题反馈](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/issues)
+
+## 实验性 LoRA 训练
+
+已安装 T8 音乐工作室的用户可单独下载 [工作室 v2.2.1 更新包](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/releases/tag/v1.6.0)。打开「训练工作台 → 训练指南」可查看选材、标注、参数和盲听示例。ComfyUI 用户只需安装本节点。
+
+打开 [18 训练](examples/18-train-lora.json)，填写已完成的会话 ID 和授权说明，选音乐码、ABC 写谱或 DiT 声学训练。保存适配器 ID，在 [19 加载](examples/19-apply-lora.json) 调节强度，或用 [20 盲听](examples/20-blind-listening.json) 和 [21 记录听感](examples/21-listening-notes.json) 对照。需要独立模型时再用 [22 另存合并副本](examples/22-merge-lora.json)。
+
+使用 BF16 基座，默认在 ComfyUI 主进程训练。可以单独提供授权的 ABC 配对数据。
+
+**有完整人声录音时**，打开 [23 整曲训练](examples/23-full-song-training.json)，上传有训练授权的 WAV 或 FLAC，填写曲风、完整歌词与来源。选 `music` 学演唱与编曲序列，或选 `dit` 学人声和伴奏质感。试听秒数设为 0 即可对照整首。录音编码为社区估算，需单独安装研究组件，仅限个人非商业研究，不提供歌手克隆。[训练指南与显存实测](GUIDE.zh-CN.md#training)
+
+**带谱录音与分步试听**。打开 [24 带谱训练](examples/24-score-conditioned-training.json)，选择两首不同录音，分别粘贴对齐的 ABC，填写实际演唱的歌词和授权。训练层数可选末尾 1、4、8 层，秩可选 8、16、32、64。打开 [25 双 LoRA](examples/25-dual-lora.json)，输入音乐和声学的两个权重 ID，分别调整强度。已有单层权重仍可用。
 
 ## 许可
 

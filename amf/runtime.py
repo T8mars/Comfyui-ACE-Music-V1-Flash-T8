@@ -104,6 +104,8 @@ def resolve(config, hw=None):
         or choice["loop_depth"] not in (1, 2, 3)
     ):
         raise ValueError("Invalid precision, GPU or loop depth")
+    if choice.get("lora") and (lm != "comfy" or config.get("precision") != "bf16"):
+        raise ValueError("ACE LoRA requires runtime=comfy and precision=bf16")
     if lm == "transformers":
         if config.get("precision", "auto") not in ("auto", "bf16"):
             raise ValueError("Transformers requires BF16")

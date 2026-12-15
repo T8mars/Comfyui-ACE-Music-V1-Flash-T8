@@ -133,6 +133,9 @@ class Language:
         self.lm = AceMusicFlashTransformersLM(
             args.target, device="cpu", depth=args.config["loop_depth"], residency=memory,
         )
+        if args.config.get("lora"):
+            from .finetune.adapter import apply_runtime
+            apply_runtime(args, self.lm.model, "lm")
         self.lm.device = memory.device
         # In streaming mode the audio thread can request new patchers while
         # the LM is still decoding. Only change residency between model calls.
@@ -195,6 +198,9 @@ class Audio:
         self.memory = memory
         # Construct on CPU so the host can reclaim memory before the first upload.
         dit = AceMusicFlashDiT(args.dit, "cpu", activate=memory.activate)
+        if args.config.get("lora"):
+            from .finetune.adapter import apply_runtime
+            apply_runtime(args, dit.model, "dit")
         dit.device = memory.device
         for name, (_, tower) in dit.encoders.items():
             memory.register(name, tower)

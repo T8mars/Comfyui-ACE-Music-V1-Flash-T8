@@ -9,7 +9,7 @@ from urllib.request import urlopen
 from uuid import NAMESPACE_URL, uuid5
 
 ROOT = Path(__file__).resolve().parents[1]
-snapshot = ROOT / ".dev/schema.json"
+snapshot = Path(os.getenv("AMF_SCHEMA", str(ROOT / ".dev/schema.json")))
 if snapshot.is_file():
     SCHEMA = json.loads(snapshot.read_text("utf-8"))
 else:
@@ -84,6 +84,15 @@ class Graph:
             "PreviewAny": [420, 255],
             "PreviewAudio": [382, 165],
             "SaveAudioAdvanced": [382, 215],
+            "AMF_TrainingData": [395, 465],
+            "AMF_RecordingData": [410, 660],
+            "AMF_RecordingItem": [410, 580],
+            "AMF_SelectCheckpoint": [350, 230],
+            "AMF_TrainLoRA": [355, 495],
+            "AMF_LoadLoRA": [348, 160],
+            "AMF_CompareLoRA": [380, 360],
+            "AMF_RateLoRA": [390, 290],
+            "AMF_MergeLoRA": [395, 230],
             "AMF_History": [340, 235],
             "AMF_Library": [356, 232],
             "AMF_Diagnostics": [300, 120],
@@ -295,6 +304,89 @@ def generate():
     g.add("PreviewAudio", 570, 90, audio=(a, 0))
     g.add("SaveAudioAdvanced", 570, 345, audio=(a, 0), filename_prefix="audio/ACE", format="flac")
     g.save("17-chinese-vocal")
+    training_examples()
+
+
+def training_examples():
+    g = Graph()
+    data = g.add("AMF_TrainingData", 40, 80, task="music")
+    train = g.add("AMF_TrainLoRA", 485, 80, dataset=(data, 0))
+    g.add("PreviewAny", 900, 80, source=(train, 0))
+    g.nodes[-1].update(size=[390, 150], title="保存适配器 ID · Keep this adapter ID")
+    g.add("PreviewAny", 900, 300, source=(train, 1))
+    g.nodes[-1]["size"] = [390, 330]
+    g.add("PreviewAny", 40, 610, source=(data, 1))
+    g.nodes[-1]["size"] = [395, 160]
+    g.save("18-train-lora")
+    g = Graph()
+    base = g.add("AMF_Load", 40, 80, runtime="comfy", precision="bf16")
+    adapter = g.add("AMF_LoadLoRA", 470, 80, runtime=(base, 0))
+    generate = g.add("AMF_Generate", 875, 80, runtime=(adapter, 0), caption=PIANO, duration=12, seed=42)
+    g.add("PreviewAudio", 460, 350, audio=(generate, 0))
+    g.save("19-apply-lora")
+    g = Graph()
+    pair = g.add("AMF_CompareLoRA", 45, 80, split="train")
+    for i, name in enumerate(("A", "B")):
+        g.add("PreviewAudio", 490, 80 + i * 235, audio=(pair, i))
+        g.nodes[-1]["title"] = name
+    g.add("PreviewAny", 920, 80, source=(pair, 2))
+    g.nodes[-1].update(size=[380, 150], title="盲听 ID · Copy to workflow 21")
+    g.add("PreviewAny", 920, 290, source=(pair, 3))
+    g.nodes[-1]["size"] = [380, 310]
+    g.save("20-blind-listening")
+    for name, node in (("21-listening-notes", "AMF_RateLoRA"), ("22-merge-lora", "AMF_MergeLoRA")):
+        g = Graph()
+        result = g.add(node, 65, 80)
+        g.add("PreviewAny", 525, 80, source=(result, 0))
+        g.save(name)
+    full_song()
+    scored_training()
+
+
+def full_song():
+    g = Graph()
+    audio = g.add("LoadAudio", 40, 80, audio="")
+    g.nodes[-1]["title"] = "上传有授权的整首歌 · Upload your song"
+    source = g.add("AMF_RecordingData", 40, 365, audio=(audio, 0), task="dit")
+    train = g.add("AMF_TrainLoRA", 510, 80, dataset=(source, 0))
+    g.add("PreviewAny", 510, 650, source=(train, 0))
+    g.nodes[-1].update(size=[355, 145], title="适配器 ID · Use again in 19 / 20")
+    pair = g.add("AMF_CompareLoRA", 930, 80, adapter=(train, 0), split="train", seconds=0, seed=2026)
+    g.add("PreviewAny", 930, 530, source=(pair, 2))
+    g.nodes[-1].update(size=[380, 145], title="盲听 ID · Reveal in 21")
+    for i, title in enumerate(("A", "B")):
+        g.add("PreviewAudio", 1370, 80 + i * 255, audio=(pair, i))
+        g.nodes[-1]["title"] = title
+    g.save("23-full-song-training")
+
+
+def scored_training():
+    g = Graph()
+    first = g.add("LoadAudio",40,80,audio="")
+    second = g.add("LoadAudio",500,80,audio="")
+    for idx,track in enumerate(g.nodes,1):
+        track["title"] = f"录音 {idx} · Track {idx}"
+    prev = g.add("AMF_RecordingItem",40,360,audio=(first,0),song="song-1")
+    source = g.add("AMF_RecordingData",500,360,audio=(second,0),previous=(prev,0),
+                   task="music",song="song-2",validation=0.5)
+    g.nodes[-1]["title"]="填写录音对应的 ABC 和授权 · Music"
+    fit = g.add("AMF_TrainLoRA",965,80,dataset=(source,0),rank="32",layers="4",lr=0.00004,
+                train_steps=96,save_every=24,patience=2)
+    g.add("PreviewAny",965,645,source=(fit,1))
+    g.nodes[-1].update(size=[360,380],title="训练记录与保存步数 · Checkpoints")
+    pick = g.add("AMF_SelectCheckpoint",1375,80,report=(fit,1),checkpoint_step=-1)
+    g.add("PreviewAny",1375,375,source=(pick,0))
+    g.nodes[-1].update(size=[355,175],title="权重 ID · 用于 19 / 20 / 25")
+    g.save("24-score-conditioned-training")
+    g = Graph()
+    lm = g.add("AMF_LoadLoRA",40,80,strength=0.1)
+    g.nodes[-1]["title"]="音乐权重 ID · Music"
+    dit = g.add("AMF_LoadLoRA",40,340,runtime=(lm,0),strength=1.)
+    g.nodes[-1]["title"]="声学权重 ID · DiT"
+    song=g.add("AMF_Generate",470,80,runtime=(dit,0),caption=PIANO,duration=20,seed=702,score=ABC)
+    g.add("PreviewAudio",980,80,audio=(song,0))
+    g.add("PreviewAny",980,340,source=(dit,1))
+    g.save("25-dual-lora")
 
 
 if __name__ == "__main__":

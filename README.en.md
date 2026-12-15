@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English**　|　[Model weights](https://huggingface.co/t8star/ACE-Music-V1-Flash-Comfy) · [Workflows](examples) · [Detailed guide in Chinese](GUIDE.zh-CN.md)
 
-Generate songs from prompts and lyrics, edit ABC scores, or rearrange a reference recording with [ACE Music](https://acemusic.ai) v1 Flash. The pack includes 21 native ComfyUI nodes and 17 example workflows for generation, preview, session recovery, retakes and export.
+Generate songs from prompts and lyrics, edit ABC scores, or rearrange a reference recording with [ACE Music](https://acemusic.ai) v1 Flash. The pack includes 30 native ComfyUI nodes and 25 example workflows for generation, preview, session recovery, retakes, export and LoRA training.
 
 ![Native ComfyUI vocal workflow](samples/ComfyUI.png)
 
@@ -43,6 +43,22 @@ Select **`comfy`** in Load models or open [12 Low memory](examples/12-staged-low
 | Continue an existing song | [07 Resume](examples/07-resume.json) · [08 Retake by time or bar](examples/08-retake.json) · [14 Wait and export](examples/14-wait-and-export.json) |
 
 [API workflows](examples/api) · [Validation notes](VALIDATION.md) · [Report an issue](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/issues)
+
+## Experimental LoRA training
+
+Existing T8 Music Studio users can get the separate [Studio v2.2.1 update](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/releases/tag/v1.6.0). The in-app training guide covers dataset preparation, settings and blind listening in Chinese. ComfyUI users only need the node pack.
+
+Open [18 Train](examples/18-train-lora.json). Enter completed session IDs, one per line, record the source and permission to train, and choose `music`, `abc` or `dit`. For score training you can also provide a JSON array of original `caption`, `lyrics`, `plan` and `abc` pairs. Save the adapter ID. Each run creates a new adapter.
+
+Use [19 Apply](examples/19-apply-lora.json) with the BF16 base in ComfyUI. Strength zero restores the baseline. For ABC, enable score generation or connect the runtime to Write Score. [20 Compare](examples/20-blind-listening.json) uses a shared seed. Pick `validation` for held-out songs or `train` for one-song tests. Paste the comparison ID into [21 Listening notes](examples/21-listening-notes.json) to reveal the adapted version. [22 Merge](examples/22-merge-lora.json) writes a separate BF16 copy requiring about 11 GB.
+
+Training defaults to the host process. The optional worker uses the same Python installation. Training needs a BF16-capable CUDA device or CPU, PyTorch, safetensors and Transformers with Qwen3.5 support. ABC listening also needs music21. Choose the last 1, 4 or 8 physical blocks of one component and a rank of 8, 16, 32 or 64.
+
+**Score-conditioned recording training**. [Workflow 24](examples/24-score-conditioned-training.json) takes two recordings with aligned ABC, lyrics and separate song names. Set the save interval and validation patience to keep intermediate adapters and stop early. Step 0 denotes a baseline that no checkpoint beat. Paste the recommended ID into Select Checkpoint to reopen a run. [Workflow 25](examples/25-dual-lora.json) stacks one music and one acoustic adapter with independent strengths. Legacy single-block weights still load.
+
+**For full vocal recordings**, open [23 Full song training](examples/23-full-song-training.json). Upload an authorized recording (1–600 s). Enter the style, lyrics and training rights. Choose `music` for vocal phrasing and arrangement sequences or `dit` for acoustic rendering with fixed codes. Set comparison length to 0 for the whole track. Run [20 Compare](examples/20-blind-listening.json) with the saved adapter ID to listen again without retraining.
+
+The optional [audio tokenizer](https://huggingface.co/HoppouAI/ACE-Music-v1-Flash-Audio-Tokenizer), [network](https://huggingface.co/ManyOtherFunctions/Yue2-WannabeTokenizer) and [acoustic encoder](https://huggingface.co/romananderson/ACE-Music-V1-Flash-utils) estimate training targets. Personal, noncommercial research only. No singer cloning. Read the model terms and review the pinned third-party code before installation. From the node directory, use ComfyUI's Python to run `python engine/acemusic/finetune/recording_assets.py --models "PATH_TO_ACE_MODEL_FOLDER" --personal-research`. The additional 1.87 GB is downloaded only on explicit installation. [Test results and limitations](VALIDATION.md)
 
 ## License
 

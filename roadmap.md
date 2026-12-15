@@ -247,9 +247,9 @@
 
 <a id="ace-training"></a>
 
-## 9. ACE Music V1 Flash 微调预研
+## 9. ACE Music V1 Flash 微调预研与实现
 
-**目标**　先用一条完整存档验证 LoRA 能否学习、保存和回读，再评估曲风、旋律及音色控制。按本次核对的[上游答复](https://github.com/ACE-Music/ACE-Music-V1-Flash/issues/30#issuecomment-7676320803)，公开代码主要用于推理，未提供完整训练流程。[LoRA 支持请求](https://github.com/ACE-Music/ACE-Music-V1-Flash/issues/47)尚不能作为可用训练器。以下为自行设计的实验，尚无训练权重或效果结论。
+**目标**　先用一条完整存档验证 LoRA 能否学习、保存和回读，再评估曲风、旋律及音色控制。按本次核对的[上游答复](https://github.com/ACE-Music/ACE-Music-V1-Flash/issues/30#issuecomment-7676320803)，公开代码主要用于推理，未提供完整训练流程。[LoRA 支持请求](https://github.com/ACE-Music/ACE-Music-V1-Flash/issues/47)尚不能作为可用训练器。本仓库实现了独立的实验性训练流程。小样本结果见第 9.4 节。
 
 ### 9.1 可用数据与限制
 
@@ -274,9 +274,23 @@
 
 ### 9.3 显存预算与节点接入
 
-1. **24 GB 显存起测**　每次只训练一个模块。先试 BF16、LoRA 秩 8、批量 1，结合梯度累积和梯度检查点，环境支持时使用 8 位 AdamW。记录峰值显存和每步用时，容量允许再比较秩 16、32。上述配置尚未实测。
+1. **24 GB 显存起测**　每次只训练一个模块。先试 BF16、LoRA 秩 8、批量 1，结合梯度累积和梯度检查点，环境支持时使用 8 位 AdamW。记录峰值显存和每步用时，容量允许再比较秩 16、32。
 2. **验证与接入**　先离线准备数据、验证单样本拟合和权重回读，再用留出歌曲做同种子对照。通过后用可选独立进程执行训练，退出时释放显存。沿用原生 ComfyUI 节点加载适配器、调节强度、对比试听和另存合并权重，保留原始模型。
 3. **可选对照**　如需先验证自有歌曲的训练流程，可独立评估 [ACE-Step 1.5 的 LoRA / LoKr 训练方案](https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/sidestep/Training%20Guide.md)。两套模型分别管理数据缓存和适配器，不能假定训练脚本或权重通用。
+
+### 9.4 v1.4.0 本地实现与验收
+
+- [数据准备](engine/acemusic/finetune/data.py)按已完成会话快照取样，保留来源说明，检查前缀、偏移、结束符和潜变量。同一内容、谱面、歌词和重做来源链先归组再划分。ABC 支持独立配对，排除输入谱和续写分支。
+- [训练器](engine/acemusic/finetune/trainer.py)沿用原始 Flash 循环。只在最后一个物理块的 Q、V、输出和 MLP 下投影添加适配器。LM 采用下一标记交叉熵，按目标位置分块计算。DiT 在每次训练前缓存文本条件，使用存档中的求解器输出，按均匀时间采样做速度回归。该时间分布为本地实验选择。
+- [原生节点](amf/nodes.py)和 [18 至 22 示例](examples/18-train-lora.json)实现准备、训练、加载、盲听、记录评分与另存合并副本。默认在宿主进程训练，可选同一 Python 的临时进程。[命令行](tools/train.py)可独立准备数据和训练。
+- 07B 的 750 个音乐码在秩 8、5 步时，损失从 3.5229 降到 3.4837。基座参数版本未变，适配器回读逐项一致。留出曲目在同一后端、同一种子下使用强度 0，音乐码和音频逐项一致。ABC 和 DiT 亦已训练、回读和对照。详见[实测记录](VALIDATION.md)和[操作手册](GUIDE.zh-CN.md#training)。
+
+### 9.5 本机补充实验 · 2026-12-14
+
+- **旋律记忆与泛化**　按 [Music X Lab 的 POP909 索引](https://github.com/music-x-lab/POP909-Dataset)选取《晴天》《夜曲》《简单爱》和《菊花台》《东风破》《蒲公英的约定》两组 MIDI 编曲。各取四小节主旋律，合计 150 个音符，按十六分音符网格量化后回读验证。未使用原唱录音或歌词。曲谱与适配器只留本机验收。
+- **训练与试听**　ABC LoRA 秩 32，学习率 0.00075，固定 240 步。两组独立训练并交叉留出，以种子 2026 和 9061 分别用文字条件生成。按音高、起音、时值、声部和全段长度精确匹配，基础模型 0/12，学过本曲 12/12，只学另一组 0/12。留出条件下出现串曲，说明小样本容易过拟合。此项不能证明新歌创作、声音克隆或完整歌曲还原能力。
+- **实验性录音编码**　另取 10 段去重的自制 ACE 录音，测试[社区音乐码估算器](https://huggingface.co/HoppouAI/ACE-Music-v1-Flash-Audio-Tokenizer)和[声学编码器](https://huggingface.co/romananderson/ACE-Music-V1-Flash-utils)。帧数对齐，音乐码逐帧命中 952/4500，声学往返的幅度谱余弦平均 0.98923。以估算信号训练并在两首独立器乐的原生目标上复核，两个任务均有一首改善、一首退步。暂不随包分发实验编码器。此阶段仅开放外部录音转 ABC 和 ACE 存档训练。整曲路径见下文。
+- **后续验证**　扩大曲目和人声样本，按整曲留出，以不同提示和种子检查串曲率、重复率和主观听感。评测中始终将片段记忆、跨曲泛化与歌手音色分开。
 
 [hf]: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/5d871e92f030e22ff9f2f8b1c61c78ffc7de6549/README.md
 [cfg]: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/5d871e92f030e22ff9f2f8b1c61c78ffc7de6549/config.json
@@ -356,3 +370,17 @@
 [paths]: https://github.com/Comfy-Org/ComfyUI/blob/35415aed11de69d5aee991790e29648e3dabfacd/folder_paths.py#L382-L410
 [cio]: https://github.com/Comfy-Org/ComfyUI/blob/35415aed11de69d5aee991790e29648e3dabfacd/comfy_api/latest/_io.py#L218-L232
 [caudiotype]: https://github.com/Comfy-Org/ComfyUI/blob/35415aed11de69d5aee991790e29648e3dabfacd/comfy_api/latest/_io.py#L660-L665
+
+### 2026-12-15 · 完整人声录音与风格微调
+
+- 工作流 23 直接接收原生 AUDIO。可选编码器按固定版本和摘要单独安装，限个人非商业研究。工作室可多选整曲，逐首写明歌词、曲风和歌曲分组。
+- 保留整段 48 kHz 双声道，末尾只补齐不足的 40 毫秒。Music 从纯文本条件学习整段音乐码。DiT 在固定音乐码下学习声学生成。两个目标分开训练，比较时保存同一种子、同一份噪声与完整参考录音。
+- 已完成两首合成中文演唱的全长试验。后续按作品留出更多独立录音，分开听歌词清晰度、伴奏层次和曲式，并补做不同随机种子、多听众的盲评。训练集损失不能代替新歌盲听结果。
+
+### 2026-12-15 · 1.6.0 带谱微调与版本对照
+
+- [24 带谱训练](examples/24-score-conditioned-training.json) 可串接多份录音，分别提供歌词、ABC 与节拍。按歌曲分组留出验证集，避免同曲切片互相泄漏。可继续使用无谱样本。
+- Music、ABC 和 DiT 支持末尾 1、4、8 个物理块，秩可选 8、16、32、64。推理与另存合并副本共用相同的投影映射，保留旧单层权重读取。
+- 训练时定期保存并回读权重。验证集未改善时推荐第 0 步，其他检查点仍可按编号读取。无验证集时只返回最后一步，关闭早停。训练报告分别记录实际步数和推荐步数。
+- [25 双 LoRA](examples/25-dual-lora.json) 串接音乐与声学权重。通过 tools/audition.py 固定歌词、乐谱、随机种子与噪声，比较基础、仅音乐、仅声学和两者叠加四版。
+- 后续质量评估使用未参与选权重的作品和新歌词，逐段记录错漏字、重复、落拍与音色。实机验证范围见 [验收记录](VALIDATION.md)。

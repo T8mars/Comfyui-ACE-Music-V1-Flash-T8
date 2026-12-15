@@ -1,6 +1,15 @@
 """Native ComfyUI labels, tooltips and the standard advanced section."""
 
 TITLES = {
+    "SelectCheckpoint": "选择训练检查点",
+    "RecordingItem": "追加带谱录音",
+    "RecordingData": "整曲录音训练数据（研究）",
+    "TrainingData": "准备训练数据",
+    "TrainLoRA": "训练 LoRA",
+    "LoadLoRA": "加载 LoRA",
+    "CompareLoRA": "LoRA 盲听对比",
+    "RateLoRA": "记录听感并揭晓",
+    "MergeLoRA": "另存合并模型",
     "Generate": "音乐生成",
     "Queue": "后台生成",
     "Control": "控制任务",
@@ -24,6 +33,37 @@ TITLES = {
     "ScorePreview": "乐谱预览",
 }
 NAMES = {
+    "task": "训练目标",
+    "sessions": "会话 ID 列表",
+    "rights": "数据来源与授权说明",
+    "validation": "验证集比例",
+    "abc_pairs": "写谱配对数据（JSON）",
+    "dataset": "数据集 ID",
+    "execution": "执行方式",
+    "layers": "末尾训练层数", "save_every": "保存间隔（0 自动）", "patience": "早停等待次数（0 关闭）",
+    "min_delta": "最小改善量", "checkpoint_step": "检查点步数（-1 推荐）",
+    "previous": "之前的录音", "recordings": "录音组", "song": "曲名（同曲同名）",
+    "rank": "LoRA 秩",
+    "train_steps": "训练步数",
+    "lr": "学习率",
+    "accumulation": "梯度累积",
+    "optim": "优化器",
+    "recompute": "梯度检查点",
+    "adapter": "适配器 ID",
+    "strength": "LoRA 强度",
+    "split": "试听数据集",
+    "song_index": "曲目序号（从 0 开始）",
+    "flow_steps": "声学采样步数",
+    "comparison": "盲听 ID",
+    "preference": "偏好",
+    "timbre": "音色变化",
+    "clarity": "歌词清晰度",
+    "beat": "节拍稳定性",
+    "distortion": "失真",
+    "save_copy": "写入独立模型副本",
+    "A": "试听 A",
+    "B": "试听 B",
+    "path": "模型路径",
     "caption": "音乐描述",
     "lyrics": "歌词",
     "duration": "时长（秒）",
@@ -118,6 +158,15 @@ for stage, label in (("plan", "计划"), ("abc", "乐谱"), ("music", "音乐"))
     ):
         NAMES[f"{stage}_{param}"] = f"{label} · {name}"
 HELP = {
+    "SelectCheckpoint": "Paste the recommended ID to reopen a run without retraining, or connect the report. Set -1 for the recommended adapter or enter a saved step.",
+    "RecordingItem": "Add a song with optional aligned ABC. Chain recordings into Full song training data.",
+    "RecordingData": "Use an authorized full stereo song, describe its voice and arrangement, and supply the sung lyrics. Requires optional research encoders. Personal, noncommercial use only.",
+    "TrainingData": "Select completed ACE sessions or original ABC pairs. Only use data you are authorized to train on.",
+    "TrainLoRA": "Train one experimental BF16 adapter. Connect report to Preview as Text. Each run creates a new adapter.",
+    "LoadLoRA": "Connect to the runtime input of Generate or Write Score. Use ComfyUI BF16. Zero restores the base model.",
+    "CompareLoRA": "Compare a song with the same seed. Connect A/B to Preview Audio and report to Preview as Text.",
+    "RateLoRA": "Paste a previous comparison ID, add notes and preview the report to reveal the adapted version.",
+    "MergeLoRA": "Save an independent BF16 model in the current library. Requires about 11 GB of free disk space.",
     "Generate": "Fill in a style and optional lyrics. Connect AUDIO to Preview Audio or Save Audio (Advanced).",
     "Queue": "Submit once. Connect session to Preview as Text, then use Control or Read Session in a separate workflow.",
     "Control": "wait 等待指定歌曲完成或暂停。resume 可先将暂停的歌曲重新排队，当前批次结束后继续。",
@@ -141,6 +190,16 @@ HELP = {
     "Artwork": "Connect an optional replacement image or leave empty to generate a cover.",
 }
 HINTS = {
+    "task": "music 学音乐码，abc 学写谱，dit 学声学潜变量。每次只训练一个模块。",
+    "sessions": "每行一个已完成的会话 ID。也可连接上游会话。",
+    "rights": "必填。仅使用有权训练的歌曲、歌声、歌词与乐谱，填写来源及授权依据。",
+    "validation": "按歌曲分组留出。只有一组时全部用于训练。",
+    "abc_pairs": "仅 abc。JSON 数组包含 caption、lyrics、plan、abc，可选 song 标记同一首歌。",
+    "execution": "默认使用宿主进程。worker 使用同一个 Python 的临时训练进程，结束后退出。",
+    "adapter": "填写训练输出的 32 位 ID，避免重复训练。",
+    "strength": "0 复现相同后端的基座。1 使用训练时的缩放。",
+    "split": "validation 留出歌曲。单样本实验请选择 train。",
+    "save_copy": "开启后每次执行都将新建约 11 GB 的独立 BF16 模型，保留原始权重。",
     "session": "连接上游会话 ID，可从「查找歌曲」选取。",
     "duration": "0 表示自动，最长 600 秒。",
     "seconds": "时间切点每 0.08 秒一档，向前对齐。输入 2.32 秒会保留 2.32 秒，2.31 秒会保留 2.24 秒。",
@@ -172,6 +231,9 @@ HINTS = {
     "precision": "comfy 支持 BF16、INT8 和 INT4。量化投影保留压缩权重，环境检查可查看实际使用的计算内核。",
 }
 ADVANCED = {
+    "TrainingData": {"task", "sessions", "rights", "validation", "abc_pairs"},
+    "TrainLoRA": {"dataset", "execution", "rank", "train_steps", "lr", "seed"},
+    "CompareLoRA": {"adapter", "strength", "split", "song_index", "seconds", "seed"},
     "Load": {"models", "runtime", "precision", "device", "load"},
     "Sampling": {"bpm", "keyscale", "timesignature", "sampler", "steps", "concurrency"},
     "Prompt": {"library", "identifier", "keyword", "caption", "lyrics", "save"},
@@ -185,6 +247,10 @@ def configure(name, inputs):
             i.advanced = True
         if i.id in HINTS:
             i.tooltip = HINTS[i.id]
+        if name in ("RecordingData", "RecordingItem") and i.id in ("bpm", "timesignature", "keyscale", "score"):
+            i.tooltip = "乐谱与录音逐段对齐。速度和拍号分子设为 0 时读 ABC 表头。留空调性时读 K:。"
+        if name == "CompareLoRA" and i.id == "seconds":
+            i.tooltip = "0 表示整曲，1 至 600 表示按秒截取。写谱任务按乐谱长度生成导听。"
         if name == "Load" and i.id == "runtime":
             i.tooltip = "comfy 使用当前 ComfyUI 进程和显存管理。auto 优先使用兼容的宿主。vllm 等后端使用独立环境。"
         if name == "Prompt" and i.id == "keyword":

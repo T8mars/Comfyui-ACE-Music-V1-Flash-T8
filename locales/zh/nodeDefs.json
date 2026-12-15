@@ -673,9 +673,9 @@
     "display_name": "ACE Music · 环境检查",
     "inputs": {
       "runtime": {
-          "name": "运行配置"
-        },
-        "verify": {
+        "name": "运行配置"
+      },
+      "verify": {
         "name": "完整校验"
       }
     },
@@ -791,6 +791,327 @@
       },
       "2": {
         "name": "总页数"
+      }
+    }
+  },
+  "AMF_TrainingData": {
+    "display_name": "ACE Music · 准备训练数据",
+    "inputs": {
+      "task": {
+        "name": "训练目标"
+      },
+      "sessions": {
+        "name": "会话 ID 列表"
+      },
+      "rights": {
+        "name": "数据来源与授权说明"
+      },
+      "validation": {
+        "name": "验证集比例"
+      },
+      "seed": {
+        "name": "种子"
+      },
+      "abc_pairs": {
+        "name": "写谱配对数据（JSON）"
+      },
+      "models": {
+        "name": "模型目录"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "数据集 ID"
+      },
+      "1": {
+        "name": "报告"
+      }
+    }
+  },
+  "AMF_TrainLoRA": {
+    "display_name": "ACE Music · 训练 LoRA",
+    "inputs": {
+      "dataset": {
+        "name": "数据集 ID"
+      },
+      "models": {
+        "name": "模型目录"
+      },
+      "execution": {
+        "name": "执行方式"
+      },
+      "device": {
+        "name": "设备"
+      },
+      "rank": {
+        "name": "LoRA 秩"
+      },
+      "train_steps": {
+        "name": "训练步数"
+      },
+      "lr": {
+        "name": "学习率"
+      },
+      "accumulation": {
+        "name": "梯度累积"
+      },
+      "optim": {
+        "name": "优化器"
+      },
+      "recompute": {
+        "name": "梯度检查点"
+      },
+      "seed": {
+        "name": "种子"
+      },
+      "layers": {
+        "name": "末尾训练层数"
+      },
+      "save_every": {
+        "name": "保存间隔（0 自动）"
+      },
+      "patience": {
+        "name": "早停等待次数（0 关闭）"
+      },
+      "min_delta": {
+        "name": "最小改善量"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "适配器 ID"
+      },
+      "1": {
+        "name": "报告"
+      }
+    }
+  },
+  "AMF_LoadLoRA": {
+    "display_name": "ACE Music · 加载 LoRA",
+    "inputs": {
+      "adapter": {
+        "name": "适配器 ID"
+      },
+      "strength": {
+        "name": "LoRA 强度"
+      },
+      "runtime": {
+        "name": "运行配置"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "运行配置"
+      },
+      "1": {
+        "name": "生效配置"
+      }
+    }
+  },
+  "AMF_CompareLoRA": {
+    "display_name": "ACE Music · LoRA 盲听对比",
+    "inputs": {
+      "adapter": {
+        "name": "适配器 ID"
+      },
+      "strength": {
+        "name": "LoRA 强度"
+      },
+      "split": {
+        "name": "试听数据集"
+      },
+      "song_index": {
+        "name": "曲目序号（从 0 开始）"
+      },
+      "seed": {
+        "name": "种子"
+      },
+      "seconds": {
+        "name": "试听秒数（0 为整曲）"
+      },
+      "flow_steps": {
+        "name": "声学采样步数"
+      },
+      "device": {
+        "name": "设备"
+      },
+      "models": {
+        "name": "模型目录"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "试听 A"
+      },
+      "1": {
+        "name": "试听 B"
+      },
+      "2": {
+        "name": "盲听 ID"
+      },
+      "3": {
+        "name": "报告"
+      }
+    }
+  },
+  "AMF_RateLoRA": {
+    "display_name": "ACE Music · 记录听感并揭晓",
+    "inputs": {
+      "comparison": {
+        "name": "盲听 ID"
+      },
+      "preference": {
+        "name": "偏好"
+      },
+      "timbre": {
+        "name": "音色变化"
+      },
+      "clarity": {
+        "name": "歌词清晰度"
+      },
+      "beat": {
+        "name": "节拍稳定性"
+      },
+      "distortion": {
+        "name": "失真"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "报告"
+      }
+    }
+  },
+  "AMF_MergeLoRA": {
+    "display_name": "ACE Music · 另存合并模型",
+    "inputs": {
+      "adapter": {
+        "name": "适配器 ID"
+      },
+      "strength": {
+        "name": "LoRA 强度"
+      },
+      "models": {
+        "name": "模型目录"
+      },
+      "save_copy": {
+        "name": "写入独立模型副本"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "模型路径"
+      }
+    }
+  },
+  "AMF_RecordingData": {
+    "display_name": "ACE Music · 整曲录音训练数据（研究）",
+    "inputs": {
+      "audio": {
+        "name": "完整歌曲"
+      },
+      "task": {
+        "name": "训练目标"
+      },
+      "caption": {
+        "name": "人声与曲风说明"
+      },
+      "lyrics": {
+        "name": "全曲歌词"
+      },
+      "rights": {
+        "name": "来源与训练授权"
+      },
+      "device": {
+        "name": "设备"
+      },
+      "models": {
+        "name": "模型目录"
+      },
+      "score": {
+        "name": "指定 ABC 乐谱"
+      },
+      "bpm": {
+        "name": "速度 BPM"
+      },
+      "timesignature": {
+        "name": "拍号"
+      },
+      "keyscale": {
+        "name": "调性"
+      },
+      "song": {
+        "name": "曲名（同曲同名）"
+      },
+      "previous": {
+        "name": "之前的录音"
+      },
+      "validation": {
+        "name": "验证集比例"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "数据集 ID"
+      },
+      "1": {
+        "name": "报告"
+      }
+    }
+  },
+  "AMF_RecordingItem": {
+    "display_name": "ACE Music · 追加带谱录音",
+    "inputs": {
+      "audio": {
+        "name": "音频"
+      },
+      "caption": {
+        "name": "音乐描述"
+      },
+      "lyrics": {
+        "name": "歌词"
+      },
+      "score": {
+        "name": "指定 ABC 乐谱"
+      },
+      "bpm": {
+        "name": "速度 BPM"
+      },
+      "timesignature": {
+        "name": "拍号"
+      },
+      "keyscale": {
+        "name": "调性"
+      },
+      "song": {
+        "name": "曲名（同曲同名）"
+      },
+      "previous": {
+        "name": "之前的录音"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "录音组"
+      }
+    }
+  },
+  "AMF_SelectCheckpoint": {
+    "display_name": "ACE Music · 选择训练检查点",
+    "inputs": {
+      "report": {
+        "name": "报告"
+      },
+      "checkpoint_step": {
+        "name": "检查点步数（-1 推荐）"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "适配器 ID"
+      },
+      "1": {
+        "name": "报告"
       }
     }
   }

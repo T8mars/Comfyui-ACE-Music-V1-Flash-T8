@@ -9,6 +9,84 @@
 3. 将音频端口接到 ComfyUI 的「预览音频」和「保存音频（高级）」。模板已连好线，点击右上角「运行」即可。首次加载和编译可能需要几分钟。完成后在节点内播放，文件保存在 ComfyUI 输出目录的 `audio` 子目录。
 4. 点击「会话 ID」文本预览的复制图标，或直接连接「查找歌曲」。只想回听时打开 09，避免再次生成。12 展示如何用导出节点的路径触发释放。
 
+<a id="training"></a>
+
+## 训练自己的 ACE LoRA
+
+准备完整 BF16 模型，至少保留 `lm`、`dit`、`decoder`、根配置和词表。使用支持 Qwen3.5 的 Transformers、PyTorch 和 safetensors。推荐支持 BF16 的 CUDA 显卡，CPU 可以验证小样本。ComfyUI 以 `--cpu` 启动时，`auto` 也会用 CPU。ABC 盲听另需在宿主安装 music21。
+
+### 直接用整曲录音训练
+
+1. 阅读 [HoppouAI 研究说明](https://huggingface.co/HoppouAI/ACE-Music-v1-Flash-Audio-Tokenizer)、[分词器实现](https://huggingface.co/ManyOtherFunctions/Yue2-WannabeTokenizer)和[声学编码器](https://huggingface.co/romananderson/ACE-Music-V1-Flash-utils)的使用条件，检查第三方源码。仅限个人非商业研究。使用有权用于训练的歌声、录音、歌词及编曲。
+2. 在节点目录使用 ComfyUI 的 Python 运行下方命令。将路径换成包含 `lm`、`dit` 和 `decoder` 的模型目录。脚本单独下载并校验约 1.87 GB 的权重和源码，保存在 `recording_encoder`。节点运行时不下载。宿主需支持 Qwen3.5，重采样需要匹配 PyTorch 的 torchaudio。
+
+```powershell
+python engine/acemusic/finetune/recording_assets.py --models "D:\ComfyUI\models\ace_music_v1_flash" --personal-research
+```
+
+3. 打开 [23 整曲训练](examples/23-full-song-training.json)，上传一首 1 至 600 秒的单声道或立体声歌曲。填入演唱方式、乐器和曲风，按实际演唱顺序填写歌词，重复的副歌也要写全。填写来源与授权说明。纯音乐可留空歌词。
+4. 选 `dit` 固定录音估算的音乐码，对比人声、乐器质感和混音。选 `music` 使用歌词、曲风和时长创作新的演唱与编曲，模型可能提前结束。每次训练一个模块，可选末尾 1、4 或 8 层。使用社区估算特征可能引入重建误差，不提供指定歌手克隆。
+5. 默认在 ComfyUI 进程中训练。单首选 `train`、序号 0，试听秒数 0 代表整曲。保存适配器 ID，用 20 重听、21 揭晓，避免重复运行 23 重新训练。同一首歌既用于训练又用于试听，只能检验拟合。评估新歌表现需另备从未参与训练的曲目。
+
+### 用 ACE 计算存档试跑
+
+1. 用「音乐生成」完成一首获授权的歌曲，复制 32 位会话 ID。历史歌曲可从「查找歌曲」获取。训练使用当前曲库的完整计算存档，单独导出的音频缺少音乐码和潜变量。
+2. 打开 [18 训练](examples/18-train-lora.json)，在「准备训练数据」中每行填一个 ID，填写作品来源与授权依据。先选 `music`，秩 8，步数 5，学习率 0.0003。右侧预览显示适配器 ID 和报告。每次运行 18 都会重新训练，记下 ID 再切换工作流。
+3. 打开 [19 加载](examples/19-apply-lora.json)，填适配器 ID。用相同的提示、歌词、种子和后端，分别试强度 0 和 1。加载节点返回运行配置，可接「音乐生成」「按谱改编」或「生成 ABC 乐谱」。写谱适配器请启用生成乐谱，指定现成乐谱会跳过写谱步骤。
+4. 打开 [20 盲听](examples/20-blind-listening.json)。单曲选 `train`，有独立留出歌曲时选 `validation`。曲目序号从 0 开始。先听 A 和 B，再把盲听 ID 复制到 [21 记录听感](examples/21-listening-notes.json)，记录音色、歌词、节拍和失真，运行后揭晓。重新运行 20 会重新随机排序。两路音频共用衰减量，避免播放削波。
+5. 需要完整权重时，在 [22 合并](examples/22-merge-lora.json) 中填适配器 ID，并开启「写入独立模型副本」。每次创建约 10.6 GB 的新目录。将输出目录注册到 `ace_music_v1_flash`，或把 `AMF_MODELS` 指向该目录。重启后选择 BF16 和训练时的循环深度，避免重复叠加同一适配器。合并权重的摘要见 `amf-merge.json`，官方原版权重的完整哈希校验会报告差异。
+
+### 训练目标和数据
+
+| 目标 | 数据 | 如何评估 |
+| --- | --- | --- |
+| `music` | 完整歌曲的条件前缀、音乐码和存档实际保存的结束符 | 同前缀重采样音乐码，再用相同种子合成试听 |
+| `abc` | 模型自主生成的完整乐谱，或独立的描述、歌词、计划、目标 ABC 配对 | 对照可解析性、四分音符拍数、时长、音符数和旋律导听。解析失败的声部不输出伪造音频，报告保留原谱和错误 |
+| `dit` | 同步的音乐码、文本条件和每帧 128 维潜变量 | 固定音乐码和噪声做流匹配对照，比较音色、歌词与节奏 |
+
+写谱实验可留空会话列表，直接在「写谱配对数据」中填 JSON 数组。下面是一个两小节的练习。每首歌用不同的 `song`，同曲变体保持相同。计划与提示词里不能放入目标谱。
+
+```json
+[
+  {
+    "song": "piano-exercise-01",
+    "caption": "A piano exercise in C major",
+    "lyrics": "",
+    "plan": "bpm: 98\nkeyscale: C major",
+    "abc": "X:1\nM:4/4\nL:1/4\nQ:1/4=98\nK:C\nC D F E | G A E2 |]"
+  }
+]
+```
+
+已有乐谱作为输入的翻唱、续写分支不能作为写谱答案。音乐码与声学任务要求 `lm_complete`，并校验音乐 ID 偏移和潜变量。暂停存档、未对齐的数据会报错。重复内容只保留一次，同来源链、相同歌词、谱面或相同描述与歌词组合会合并分组。只有一组时自动全部用于训练。不同录音如果缺少共同标识，请手动排除跨组重复。外部 WAV、FLAC 可用工作流 23 估算特征。已有原生计算存档时优先使用存档。
+
+### 训练设置、报告和文件
+
+- 每次训练一个模块的末尾 1、4 或 8 个物理块。普通注意力层更新 Q、V 和输出投影，线性注意力层更新输出投影。两类层都更新 MLP 下投影。BF16 基座冻结，LoRA 参数使用 FP32。每次一首，可用梯度累积，默认开梯度检查点。秩可选 8、16、32、64。优化器 `auto` 在支持的 CUDA 环境尝试 bitsandbytes AdamW8bit，其他环境使用 AdamW。
+- 默认 `in process` 在 ComfyUI 中训练。可选 `worker` 使用同一 Python 启动临时进程，任务完成后退出。运行前等待本曲库生成任务结束。只释放本扩展空闲的推理模型。训练权重由 PyTorch 直接管理，显存不足时缩短样本、启用检查点或改用 CPU。长歌和较高秩会增加资源需求。
+- `before/after.probe` 是首个训练样本的固定条件损失，`validation` 为留出歌曲平均损失。DiT 每步抽取不同时间点和噪声，应比较固定探针。实验测得 30 秒样本的音乐码训练峰值约 4.0 GiB、DiT 约 2.9 GiB，均为 PyTorch 分配峰值，实际显存占用还受驱动及其他进程影响。[验证条件](VALIDATION.md)
+- 文件位于当前曲库下的 `training`，默认路径为 `ComfyUI/user/__amf/default/library/training`。自定义位置看 `AMF_DATA`、用户目录及当前曲库。数据快照在 `datasets`，权重与逐步报告在 `adapters`，盲听和评价记录在 `comparisons`，合并副本在 `merged`。保留数据快照才能重放比较。适配器只读取本曲库中的 32 位 ID。
+- 只处理有权用于训练的录音、歌词、乐谱和歌声。ACE 输出仅用于本项目的 ACE 系列实验。公开分享衍生权重前请自行核对适用许可与数据授权。报告中包含本地样本信息，分享前请检查隐私。
+
+### 带谱训练与检查点
+
+1. 打开 [工作流 24](examples/24-score-conditioned-training.json)。每段录音各填一份实际演唱的歌词、风格与相应的 ABC。可继续串接“追加带谱录音”。同一首歌的多个片段用同一曲名，避免训练与验证串曲。不要把完整歌曲的谱配给一个短片段。无谱时留空。
+2. 支持从 Q:1/4=90、M:4/4、K:C 等表头读取速度、拍号分子、调性。速度和拍号为 0 表示自动。谱用 K:C 加临时升降号书写小调时，手动输入实际调性，如 C minor。带谱 Music 的输入包含谱面，训练目标仍是音频编码。ABC 写谱任务使用另一种训练对。
+3. 示例从末尾 4 层、秩 32、学习率 0.00004 开始，每 24 步保存一次。保存间隔为 0 时，有验证集约每四分之一程保存一次，无验证集仅保存最后一步。额外保存会占用磁盘。耐心次数为 0 时关闭早停。最小改善量只控制耐心计数，推荐权重仍按实际最低验证误差选择。早停需要独立验证组。
+4. 首次运行保存推荐 ID 和报告。未超过基础版时返回第 0 步零增量权重，其他检查点仍可试听。再次选择时断开“选择训练检查点”的报告连线，粘贴推荐 ID 或报告，填写实际保存的步数。-1 选推荐版。不要重新运行整条训练图。旧版单层 ID 直接用 19 或 20。
+5. [工作流 25](examples/25-dual-lora.json) 串接两个加载节点。第一个填音乐 ID，第二个填声学 ID。强度设为 0 可单独关闭对应模块。先用固定种子分别试听两项，再叠加。合并导出每次只处理一个模块。
+
+### 离线命令
+
+在插件根目录使用相同 Python。将 `LIBRARY` 替换为含 `amf.sqlite` 和 `versions` 的曲库目录，`MODELS` 替换成 BF16 模型目录。命令只读原曲库会话，将新文件写入对应的 `training`。先准备数据，再把输出的 32 位 ID 填到下一步。
+
+```text
+python tools/train.py --library LIBRARY --models MODELS prepare music --sessions SESSION_ID --rights "填写具体来源和授权依据"
+python tools/train.py --library LIBRARY --models MODELS prepare music --recordings recordings.json --device cuda:0 --rights "Original recordings for local tests"
+python tools/train.py --library LIBRARY --models MODELS train DATASET_ID --device cuda:0 --steps 96 --rank 32 --layers 4 --save-every 24 --patience 2 --min-delta 0.0001
+python tools/train.py --library LIBRARY --models MODELS merge ADAPTER_ID --strength 1
+```
+
 ## 安装到已有 ComfyUI
 
 **从 1.0 升级**　关闭 ComfyUI，先备份原插件中的 `.runtime`。建议把旧插件文件夹移出 `custom_nodes`，再放入新版。将原有 `.runtime` 放回同一绝对路径，或通过 `AMF_HOME` 使用现有环境。不要同时加载两份插件。刷新浏览器后打开新版模板。旧版仅放置单个生成节点的工作流需接入预览或保存才能执行。
@@ -81,6 +159,9 @@ python setup.py --verify --precision int8
 | 节点 | 用途与操作 | 工作流号 |
 |---|---|---|
 | `AMF_Load` | 选择模型、设备、精度和显存策略。按需加载、立即加载、完整预热或校验后预热 | 02、12 |
+| `AMF_RecordingData` | 录音与可选 ABC 条件转为训练数据 | 23、24 |
+| `AMF_RecordingItem` | 串接多首录音和独立标注 | 24 |
+| `AMF_SelectCheckpoint` | 用报告或推荐 ID 选择保存步数 | 24 |
 | `AMF_Sampling` | BPM、调性、拍号、求解器、三阶段采样、流式和并发 | 02、06 |
 | `AMF_Prompt` | 200 条多语示例、收藏、关键词和标签。示例编号留空随机，收藏编号留空取最近匹配项 | 06 |
 | `AMF_Generate` | 描述与歌词直接生成、先写谱再生成、配合外部 ABC | 01、02、04、06、12、17 |
@@ -197,3 +278,13 @@ python tools/amf_cli.py --url $base release
 ACE Music v1 Flash is licensed under the ACE Music v1 Flash Community License Agreement, Copyright © 2026 TimeDomain, Inc. All Rights Reserved.
 
 插件和随附引擎的代码许可、修改范围与第三方声明见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 和 [致谢](licenses/ACKNOWLEDGEMENTS.md)。使用模型须另行阅读 [ACE Music 社区许可](licenses/ACE-Music-Community.txt)。可选 [SheetSage2](https://huggingface.co/m-a-p/SheetSage2) 和 [MERT-v2-FullSong](https://huggingface.co/m-a-p/MERT-v2-FullSong) 权重标注 CC BY-NC 4.0，请仅在其许可范围内使用。
+
+### 离线同词对照
+
+recordings.json 使用 UTF-8 数组，每项包含 path、caption，可选 song、lyrics、abc、bpm、timesignature（整数分子）和 keyscale。相对音频路径从清单所在目录计算。
+
+运行 python tools/audition.py --home LIBRARY/training --models MODELS --spec comparison.json --out OUTPUT --device cuda:0 。输出文件 m0/m1 表示音乐权重关/开，d0/d1 表示声学权重关/开。相同配置可继续未完成的输出。每组使用相同谱、歌词、音乐种子和声学噪声。原始结果按峰值防削波，正式盲听可另作响度匹配。示例清单中的 ID 需替换为各自的 32 位 ID。
+
+```json
+{"tracks":[{"caption":"Mandarin melodic rap, male vocal","lyrics":"[Verse]\n纸船顺着晚风漂","abc":"X:1\nM:4/4\nL:1/4\nQ:1/4=90\nK:C\nC D E G|A G E2|","seconds":5.33}],"music":{"id":"MUSIC_ID","strength":0.1},"dit":{"id":"DIT_ID","strength":1},"seeds":[702,703,704],"acoustic_seed":1587,"steps":15}
+```

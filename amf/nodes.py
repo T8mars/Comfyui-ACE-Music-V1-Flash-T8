@@ -23,6 +23,7 @@ from .store import HISTORY_PAGE_SIZE, encode
 from .prompts import caption_with_tags, clean_text, matching, validate_sampling, validate_score
 
 RUNTIME = io.Custom("AMF_RUNTIME")
+RECORDS = io.Custom("AMF_RECORDINGS")
 SAMPLING = io.Custom("AMF_SAMPLING")
 EXAMPLES = json.loads((ENGINE / "acemusic/data/examples.json").read_text("utf-8"))
 PROMPT = "Warm jazz piano trio, brushed drums, instrumental"
@@ -888,6 +889,231 @@ class ScorePreview(io.ComfyNode):
         return io.NodeOutput(*preview(abc, view, page))
 
 
+def train_device(device):
+    import comfy.model_management as mm
+
+    if device == "cpu":
+        return "cpu"
+    selected = mm.get_torch_device()
+    if selected.type not in ("cuda", "cpu") or (device == "cuda" and selected.type != "cuda"):
+        raise ValueError("Choose CPU or start ComfyUI on a BF16-capable CUDA device")
+    return str(selected)
+
+
+def model_choice():
+    return combo("models", ["auto", *map(str, model_roots())])
+
+
+class TrainingData(LiveNode):
+    @classmethod
+    def define_schema(cls):
+        return schema(
+            "TrainingData", "Prepare training data",
+            [combo("task", ["music", "abc", "dit"]), string("sessions", multi=True), string("rights"),
+             number("validation", 0.2, 0, 0.5), seed(), string("abc_pairs", multi=True), model_choice()],
+            [out(io.String, "dataset"), out(io.String, "report")],
+        )
+
+    @classmethod
+    def execute(cls, seed, **options):
+        from .training import prepare
+
+        report = prepare(manager(cls), seed=secrets.randbits(32) if seed < 0 else seed, check=interrupt, **options)
+        return io.NodeOutput(report["dataset"], encode(report), ui=result("info", encode(report)))
+
+
+def score_options():
+    return [string("score", multi=True, optional=True),
+            io.Int.Input("bpm", default=0, min=0, max=400, optional=True),
+            io.Int.Input("timesignature", default=0, min=0, max=32, optional=True),
+            string("keyscale", optional=True), string("song", optional=True),
+            RECORDS.Input("previous", optional=True)]
+
+
+def add_track(audio, caption, lyrics, score="", bpm=0, timesignature=0, keyscale="", song="", previous=None):
+    from .training import module
+
+    item = dict(audio=audio, caption=caption, lyrics=lyrics, abc=score, bpm=bpm,
+                timesignature=timesignature, keyscale=keyscale, song=song.strip().casefold())
+    recordings = module("recordings")
+    recordings.annotated(item)
+    recordings.score_fields(item)
+    return [*(previous or []), item]
+
+
+class RecordingItem(LiveNode):
+    @classmethod
+    def define_schema(cls):
+        return schema("RecordingItem", "Add training recording",
+                      [io.Audio.Input("audio"), string("caption", multi=True),
+                       string("lyrics", multi=True), *score_options()],
+                      [out(RECORDS, "recordings")])
+
+    @classmethod
+    def execute(cls, audio, caption, lyrics, **kwargs):
+        return io.NodeOutput(add_track(audio, caption, lyrics, **kwargs))
+
+
+class RecordingData(LiveNode):
+    @classmethod
+    def define_schema(cls):
+        return schema(
+            "RecordingData", "Full song training data (research)",
+            [io.Audio.Input("audio"), combo("task", ["dit", "music"]), string("caption", multi=True),
+             string("lyrics", multi=True), string("rights"), combo("device", ["auto", "cpu", "cuda"]),
+             model_choice(), *score_options(),
+             io.Float.Input("validation", default=0.0, min=0.0, max=0.5, step=0.05, optional=True)],
+            [out(io.String, "dataset"), out(io.String, "report")],
+        )
+
+    @classmethod
+    def execute(cls, audio, task, caption, lyrics, rights, device, models, validation=0, **kwargs):
+        from .assets import choose_root
+        from .training import exclusive, home, module
+
+        c = manager(cls)
+        items = add_track(audio, caption, lyrics, **kwargs)
+
+        def run():
+            return module("recordings").prepare(
+                home(c), choose_root(models), task, items, rights, validation, 42, train_device(device), check=interrupt,
+            )
+
+        result = exclusive(c, run)
+        return io.NodeOutput(result["dataset"], encode(result))
+
+
+class TrainLoRA(LiveNode):
+    @classmethod
+    def define_schema(cls):
+        return schema(
+            "TrainLoRA", "Train LoRA",
+            [string("dataset"), model_choice(), combo("execution", ["in process", "worker"]),
+             combo("device", ["auto", "cpu", "cuda"]), combo("rank", ["8", "16", "32", "64"]),
+             integer("train_steps", 10, 1, 10000), number("lr", 0.0003, 0.0000001, 0.01, 0.00001),
+             integer("accumulation", 1, 1, 64), combo("optim", ["auto", "adamw", "adamw8bit"]),
+             io.Boolean.Input("recompute", default=True), seed(),
+             io.Combo.Input("layers", options=["1", "4", "8"], default="1", optional=True),
+             io.Int.Input("save_every", default=0, min=0, max=10000, optional=True),
+             io.Int.Input("patience", default=0, min=0, max=10000, optional=True),
+             io.Float.Input("min_delta", default=0.0, min=0, max=100, step=0.00001, optional=True)],
+            [out(io.String, "adapter"), out(io.String, "report")],
+        )
+
+    @classmethod
+    def execute(cls, train_steps, rank, seed, device, layers="1", **options):
+        from .training import train
+
+        bar = ProgressBar(train_steps + 4)
+
+        def progress(event):
+            interrupt()
+            if event["stage"] == "loading":
+                bar.update_absolute(1)
+            elif event["stage"] == "conditions":
+                bar.update_absolute(2)
+            elif event["stage"] == "training" and event["step"] == 0:
+                bar.update_absolute(3)
+            elif event["stage"] == "step":
+                bar.update_absolute(event["step"] + 3)
+
+        report = train(manager(cls), steps=train_steps, rank=int(rank), layers=int(layers), seed=secrets.randbits(32) if seed < 0 else seed,
+                       device=train_device(device), progress=progress, check=interrupt, **options)
+        bar.update_absolute(train_steps + 4)
+        report["last_step"] = report.pop("trace")[-1]
+        return io.NodeOutput(report["adapter"], encode(report), ui=result("info", report["adapter"] if report["selected_step"] else "基础模型更优 · "+report["adapter"]))
+
+
+class SelectCheckpoint(LiveNode):
+    @classmethod
+    def define_schema(cls):
+        return schema("SelectCheckpoint", "Select training checkpoint",
+                      [string("report", multi=True), integer("checkpoint_step", -1, -1, 10000)],
+                      [out(io.String, "adapter"), out(io.String, "report")])
+
+    @classmethod
+    def execute(cls, report, checkpoint_step):
+        from .training import checkpoint
+
+        key, row = checkpoint(manager(cls), report, checkpoint_step)
+        return io.NodeOutput(key, encode(row))
+
+
+class LoadLoRA(LiveNode):
+    @classmethod
+    def define_schema(cls):
+        return schema(
+            "LoadLoRA", "Load LoRA",
+            [string("adapter"), number("strength", 1, -2, 2, 0.05), RUNTIME.Input("runtime", optional=True)],
+            [out(RUNTIME, "runtime"), out(io.String, "config")],
+        )
+
+    @classmethod
+    def execute(cls, adapter, strength, runtime=None):
+        from .training import load
+
+        cfg = load(manager(cls), adapter, strength, runtime)
+        return io.NodeOutput(cfg, encode(cfg))
+
+
+class CompareLoRA(LiveNode):
+    @classmethod
+    def define_schema(cls):
+        return schema(
+            "CompareLoRA", "LoRA blind A/B",
+            [string("adapter"), number("strength", 1, -2, 2, 0.05), combo("split", ["validation", "train"]),
+             integer("song_index", 0, 0, 100000), seed(), integer("seconds", 12, 0, 600),
+             integer("flow_steps", 15, 1, 50), combo("device", ["auto", "cpu", "cuda"]), model_choice()],
+            [out(io.Audio, "A"), out(io.Audio, "B"), out(io.String, "comparison"), out(io.String, "report")],
+        )
+
+    @classmethod
+    def execute(cls, adapter, seed, song_index, flow_steps, device, **options):
+        from .training import compare
+
+        outputs, report = compare(manager(cls), adapter, seed=secrets.randbits(32) if seed < 0 else seed, index=song_index,
+                                  steps=flow_steps, device=train_device(device), check=interrupt, **options)
+        a, b = [v if v is not None else ExecutionBlocker(None) for v in outputs]
+        return io.NodeOutput(a, b, report["comparison"], encode(report))
+
+
+class RateLoRA(LiveNode):
+    @classmethod
+    def define_schema(cls):
+        return schema(
+            "RateLoRA", "Save listening notes and reveal",
+            [string("comparison"), combo("preference", ["tie", "A", "B"]), string("timbre"),
+             string("clarity"), string("beat"), string("distortion")],
+            [out(io.String, "report")],
+        )
+
+    @classmethod
+    def execute(cls, **options):
+        from .training import rate
+
+        report = rate(manager(cls), **options)
+        return io.NodeOutput(encode(report))
+
+
+class MergeLoRA(LiveNode):
+    @classmethod
+    def define_schema(cls):
+        return schema(
+            "MergeLoRA", "Export merged BF16 model",
+            [string("adapter"), number("strength", 1, -2, 2, 0.05), model_choice(),
+             io.Boolean.Input("save_copy", default=False)],
+            [out(io.String, "path")],
+        )
+
+    @classmethod
+    def execute(cls, adapter, strength, models, save_copy):
+        from .training import merge
+
+        if not save_copy:
+            raise ValueError("Enable save_copy to create a separate full BF16 model copy")
+        return io.NodeOutput(merge(manager(cls), adapter, strength, models, interrupt))
+
+
 class Extension(ComfyExtension):
     async def get_node_list(self):
         return [
@@ -912,4 +1138,13 @@ class Extension(ComfyExtension):
             ScorePreview,
             Diagnostics,
             Release,
+            TrainingData,
+            RecordingItem,
+            RecordingData,
+            SelectCheckpoint,
+            TrainLoRA,
+            LoadLoRA,
+            CompareLoRA,
+            RateLoRA,
+            MergeLoRA,
         ]

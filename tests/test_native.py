@@ -73,7 +73,7 @@ def test_localized_nodes():
 def test_workflow_parity():
     examples = ROOT / "examples"
     paths = list(examples.glob("*.json"))
-    assert len(paths) == 17
+    assert len(paths) == 25
     for path in paths:
         graph = json.loads(path.read_text("utf-8"))
         api = json.loads((examples / "api" / path.name).read_text("utf-8"))
