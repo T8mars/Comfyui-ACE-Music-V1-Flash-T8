@@ -1,7 +1,7 @@
 [project]
 name = "ace-music-v1-flash-t8"
-version = "1.6.0"
-description = "30 native ComfyUI nodes for ACE Music v1 Flash. Generate songs from text and lyrics, edit ABC scores, train LoRA adapters and export audio. ACE Music https://acemusic.ai"
+version = "1.7.3"
+description = "31 native ComfyUI nodes for ACE Music v1 Flash. Generate songs, edit ABC scores, train and load LoRAs from models/loras and export audio. ACE Music https://acemusic.ai"
 license = {file = "LICENSE"}
 requires-python = ">=3.10"
 dependencies = ["soundfile>=0.12", "tinytag>=2", "loguru>=0.7"]

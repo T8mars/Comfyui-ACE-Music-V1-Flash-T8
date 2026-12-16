@@ -198,6 +198,32 @@ def test_reuse_checks_fingerprints_and_changed_arguments(unit):
     assert unit.ready(dict(args, low_vram=True)) is not other and other.closed
 
 
+def test_disconnect_does_not_carry_loras_into_next_song(unit):
+    def worker(*_):
+        e = fake_worker()
+        e.call.return_value = dict(options=dict(seed=7, caption="test", lyrics=""), capacity=1, group_key="song")
+        return e
+
+    unit.factory = Mock(side_effect=worker)
+    unit._schedule = Mock()
+    cfg = dict(runtime="comfy", precision="bf16", device="cpu", loop_depth=3,
+               lora=dict(id="a" * 32, task="music"), lora_aux=dict(id="b" * 32, task="dit"))
+    first = unit.submit(dict(caption="first"), cfg)
+    unit.control(first["id"], "stop")
+    saved = unit.store.get(first["id"])["config"]
+    assert saved["lora"] == cfg["lora"] and saved["lora_aux"] == cfg["lora_aux"]
+    engine = unit.engine
+    second = unit.submit(dict(caption="second"))
+    unit.control(second["id"], "stop")
+    plain = unit.store.get(second["id"])["config"]
+    assert "lora" not in plain and "lora_aux" not in plain and plain["loop_depth"] == 3
+    assert engine.closed
+    plain_engine = unit.engine
+    assert unit.ready() is plain_engine
+    unit.ready(saved)
+    assert unit.config["lora"] == cfg["lora"] and unit.config["lora_aux"] == cfg["lora_aux"]
+
+
 @pytest.mark.parametrize(
     "field,value", [("gpu", False), ("draft_music", 65), ("draft_text", True), ("kv_mib", -1), ("gpu_share", 1.5)]
 )

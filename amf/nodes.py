@@ -16,6 +16,7 @@ from comfy.utils import ProgressBar
 from comfy_api.latest import ComfyExtension, io
 from comfy_execution.graph_utils import ExecutionBlocker
 
+from . import loras
 from .assets import ENGINE, FOLDERS, model_roots
 from .exports import publish_export
 from .host import diagnostics, service
@@ -983,6 +984,12 @@ class RecordingData(LiveNode):
         return io.NodeOutput(result["dataset"], encode(result))
 
 
+def share_lora_default():
+    from comfy.cli_args import args
+
+    return not getattr(args, "multi_user", False)
+
+
 class TrainLoRA(LiveNode):
     @classmethod
     def define_schema(cls):
@@ -996,7 +1003,9 @@ class TrainLoRA(LiveNode):
              io.Combo.Input("layers", options=["1", "4", "8"], default="1", optional=True),
              io.Int.Input("save_every", default=0, min=0, max=10000, optional=True),
              io.Int.Input("patience", default=0, min=0, max=10000, optional=True),
-             io.Float.Input("min_delta", default=0.0, min=0, max=100, step=0.00001, optional=True)],
+             io.Float.Input("min_delta", default=0.0, min=0, max=100, step=0.00001, optional=True),
+             io.Boolean.Input("save_lora", default=share_lora_default(), optional=True),
+             string("lora_name", optional=True)],
             [out(io.String, "adapter"), out(io.String, "report")],
         )
 
@@ -1007,7 +1016,6 @@ class TrainLoRA(LiveNode):
         bar = ProgressBar(train_steps + 4)
 
         def progress(event):
-            interrupt()
             if event["stage"] == "loading":
                 bar.update_absolute(1)
             elif event["stage"] == "conditions":
@@ -1017,11 +1025,17 @@ class TrainLoRA(LiveNode):
             elif event["stage"] == "step":
                 bar.update_absolute(event["step"] + 3)
 
+        options.setdefault("save_lora", share_lora_default())
         report = train(manager(cls), steps=train_steps, rank=int(rank), layers=int(layers), seed=secrets.randbits(32) if seed < 0 else seed,
                        device=train_device(device), progress=progress, check=interrupt, **options)
         bar.update_absolute(train_steps + 4)
         report["last_step"] = report.pop("trace")[-1]
-        return io.NodeOutput(report["adapter"], encode(report), ui=result("info", report["adapter"] if report["selected_step"] else "基础模型更优 · "+report["adapter"]))
+        note = report.get("lora_file", report["adapter"])
+        if not report["selected_step"]:
+            note = "基础模型更优 · " + note
+        if "lora_export_error" in report:
+            note += " · 已保留曲库 ID，共享目录保存失败 · " + report["lora_export_error"]
+        return io.NodeOutput(report["adapter"], encode(report), ui=result("info", note))
 
 
 class SelectCheckpoint(LiveNode):
@@ -1039,39 +1053,78 @@ class SelectCheckpoint(LiveNode):
         return io.NodeOutput(key, encode(row))
 
 
-class LoadLoRA(LiveNode):
+def lora_file():
+    return io.Combo.Input("lora_file", options=[loras.USE_ID, *loras.choices()], default=loras.USE_ID, optional=True)
+
+
+def adapter_input():
+    return io.String.Input("adapter", default="", dynamic_prompts=False, lazy=True)
+
+
+class AdapterNode(LiveNode):
+    @classmethod
+    def check_lazy_status(cls, adapter=None, lora_file=loras.USE_ID, **kwargs):
+        # A file name can itself arrive via a link. Resolve the training ID only if selected.
+        return ["adapter"] if adapter is None and (not lora_file or lora_file == loras.USE_ID) else []
+
+
+class LoadLoRA(AdapterNode):
     @classmethod
     def define_schema(cls):
         return schema(
             "LoadLoRA", "Load LoRA",
-            [string("adapter"), number("strength", 1, -2, 2, 0.05), RUNTIME.Input("runtime", optional=True)],
+            [adapter_input(), number("strength", 1, -2, 2), RUNTIME.Input("runtime", optional=True), lora_file()],
             [out(RUNTIME, "runtime"), out(io.String, "config")],
         )
 
     @classmethod
-    def execute(cls, adapter, strength, runtime=None):
+    def execute(cls, adapter, strength, runtime=None, lora_file=loras.USE_ID):
         from .training import load
 
-        cfg = load(manager(cls), adapter, strength, runtime)
+        cfg = load(manager(cls), adapter, strength, runtime, lora_file)
         return io.NodeOutput(cfg, encode(cfg))
 
 
-class CompareLoRA(LiveNode):
+class DualLoRA(LiveNode):
+    @classmethod
+    def define_schema(cls):
+        files = loras.choices()
+        return schema(
+            "DualLoRA", "Dual LoRA · Music + DiT",
+            [combo("music_lora", [loras.OFF, *(k for k, task in files.items() if task != "dit")]),
+             number("music_strength", 1, -2, 2),
+             combo("dit_lora", [loras.OFF, *(k for k, task in files.items() if task == "dit")]),
+             number("dit_strength", 1, -2, 2),
+             RUNTIME.Input("runtime", optional=True)],
+            [out(RUNTIME, "runtime"), out(io.String, "config")],
+        )
+
+    @classmethod
+    def execute(cls, music_lora, music_strength, dit_lora, dit_strength, runtime=None):
+        from .training import load_dual
+
+        cfg = load_dual(manager(cls), music_lora, music_strength, dit_lora, dit_strength, runtime)
+        return io.NodeOutput(cfg, encode(cfg))
+
+
+class CompareLoRA(AdapterNode):
     @classmethod
     def define_schema(cls):
         return schema(
             "CompareLoRA", "LoRA blind A/B",
-            [string("adapter"), number("strength", 1, -2, 2, 0.05), combo("split", ["validation", "train"]),
+            [adapter_input(), number("strength", 1, -2, 2, 0.05), combo("split", ["validation", "train"]),
              integer("song_index", 0, 0, 100000), seed(), integer("seconds", 12, 0, 600),
-             integer("flow_steps", 15, 1, 50), combo("device", ["auto", "cpu", "cuda"]), model_choice()],
+             integer("flow_steps", 15, 1, 50), combo("device", ["auto", "cpu", "cuda"]), model_choice(), lora_file()],
             [out(io.Audio, "A"), out(io.Audio, "B"), out(io.String, "comparison"), out(io.String, "report")],
         )
 
     @classmethod
-    def execute(cls, adapter, seed, song_index, flow_steps, device, **options):
-        from .training import compare
+    def execute(cls, adapter, seed, song_index, flow_steps, device, lora_file=loras.USE_ID, **options):
+        from .training import compare, home
 
-        outputs, report = compare(manager(cls), adapter, seed=secrets.randbits(32) if seed < 0 else seed, index=song_index,
+        c = manager(cls)
+        adapter, _ = loras.select(home(c), adapter, lora_file)
+        outputs, report = compare(c, adapter, seed=secrets.randbits(32) if seed < 0 else seed, index=song_index,
                                   steps=flow_steps, device=train_device(device), check=interrupt, **options)
         a, b = [v if v is not None else ExecutionBlocker(None) for v in outputs]
         return io.NodeOutput(a, b, report["comparison"], encode(report))
@@ -1095,23 +1148,25 @@ class RateLoRA(LiveNode):
         return io.NodeOutput(encode(report))
 
 
-class MergeLoRA(LiveNode):
+class MergeLoRA(AdapterNode):
     @classmethod
     def define_schema(cls):
         return schema(
             "MergeLoRA", "Export merged BF16 model",
-            [string("adapter"), number("strength", 1, -2, 2, 0.05), model_choice(),
-             io.Boolean.Input("save_copy", default=False)],
+            [adapter_input(), number("strength", 1, -2, 2, 0.05), model_choice(),
+             io.Boolean.Input("save_copy", default=False), lora_file()],
             [out(io.String, "path")],
         )
 
     @classmethod
-    def execute(cls, adapter, strength, models, save_copy):
-        from .training import merge
+    def execute(cls, adapter, strength, models, save_copy, lora_file=loras.USE_ID):
+        from .training import home, merge
 
         if not save_copy:
             raise ValueError("Enable save_copy to create a separate full BF16 model copy")
-        return io.NodeOutput(merge(manager(cls), adapter, strength, models, interrupt))
+        c = manager(cls)
+        adapter, _ = loras.select(home(c), adapter, lora_file)
+        return io.NodeOutput(merge(c, adapter, strength, models, interrupt))
 
 
 class Extension(ComfyExtension):
@@ -1144,6 +1199,7 @@ class Extension(ComfyExtension):
             SelectCheckpoint,
             TrainLoRA,
             LoadLoRA,
+            DualLoRA,
             CompareLoRA,
             RateLoRA,
             MergeLoRA,

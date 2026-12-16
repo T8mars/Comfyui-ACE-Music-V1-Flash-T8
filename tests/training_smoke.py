@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 
 def smoke(folder):
+    import folder_paths
     import torch
     from amf import nodes
     from amf.controller import Controller
@@ -23,7 +24,14 @@ def smoke(folder):
         abc="X:1\nM:4/4\nL:1/4\nQ:1/4=98\nK:C\nC D F E | G A E2 |]",
     )
     try:
-        with patch.object(nodes, "manager", lambda cls: controller), torch.inference_mode():
+        shared = folder / "models" / "loras"
+        with (
+            patch.object(nodes, "manager", lambda cls: controller),
+            patch.object(folder_paths, "models_dir", str(shared.parent)),
+            patch.dict(folder_paths.folder_names_and_paths, loras=([str(shared)], {".safetensors"})),
+            patch.dict(folder_paths.filename_list_cache, clear=True),
+            torch.inference_mode(),
+        ):
             dataset, summary = nodes.TrainingData.execute(
                 task="abc",
                 sessions="",
@@ -46,6 +54,7 @@ def smoke(folder):
                 recompute=True,
                 seed=42,
                 execution=os.getenv("AMF_TRAIN_TEST_MODE", "worker"),
+                lora_name="测试/ABC",
             ).result
             print(report, flush=True)
             stats = json.loads(report)
@@ -55,9 +64,16 @@ def smoke(folder):
             assert cfg["runtime"] == "comfy" and cfg["precision"] == "bf16" and cfg["lora"]["id"] == adapter
             assert "lora" not in nodes.LoadLoRA.execute(adapter=adapter, strength=0).result[0]
             assert module("adapter").read(home(controller), adapter)[0]["sha256"] == cfg["lora"]["sha256"]
+            filename = stats["lora_file"]
+            assert filename == "ACE-Music/测试/ABC.safetensors"
+            assert filename in nodes.LoadLoRA.INPUT_TYPES()["optional"]["lora_file"][1]["options"]
+            from_file = nodes.LoadLoRA.execute(adapter="", strength=1, lora_file=filename).result[0]
+            assert from_file["lora"]["sha256"] == cfg["lora"]["sha256"]
+            (shared / filename).rename(shared / "renamed.safetensors")
+            assert "renamed.safetensors" in nodes.DualLoRA.INPUT_TYPES()["required"]["music_lora"][1]["options"]
             from safetensors import safe_open
 
-            engine, _ = controller.ready_with_config(cfg)
+            engine, _ = controller.ready_with_config(from_file)
             lm = engine.executor.pipeline.memory.models["lm"].model.lm
             projection = lm.model.layers[-1].self_attn.q_proj.weight
             with safe_open(str(Path(cfg["models"]) / "lm/model.safetensors"), framework="pt") as f:

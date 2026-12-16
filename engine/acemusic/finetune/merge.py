@@ -43,14 +43,17 @@ def patch(path, task, matrices, strength):
 
 
 def export(home, models, destination, identifier, strength, entries, check=lambda: None):
+    adapter.validate_strength(strength)
+    check()
     models, destination = Path(models), Path(destination)
     info, matrices = adapter.read(home, identifier)
     task = info["task"]
     target = adapter.weights(task)
-    if adapter.base_hash(models, task) != info["base"]:
-        raise ValueError("Adapter and base model do not match")
     if destination.exists():
         raise FileExistsError(destination)
+    if adapter.base_hash(models, task) != info["base"]:
+        raise ValueError("Adapter and base model do not match")
+    check()
     tmp = destination.with_name(".amf-" + uuid.uuid4().hex)
     tmp.mkdir(parents=True)
     try:
@@ -66,7 +69,9 @@ def export(home, models, destination, identifier, strength, entries, check=lambd
                 for chunk in iter(lambda: reader.read(16 << 20), b""):
                     check()
                     writer.write(chunk)
+        check()
         patch(tmp / target, task, matrices, strength)
+        check()
         receipt = dict(
             adapter=info["sha256"],
             base=info["base"],

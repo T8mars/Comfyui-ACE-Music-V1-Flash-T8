@@ -191,7 +191,7 @@ def inspect_models(root, precision, drafter=False, verify=False, *, prepared=Fal
                     missing.append(name)
                 continue
             st = path.stat()
-            stat.append((name, st.st_size, st.st_mtime_ns))
+            stat.append((name, st.st_size, st.st_mtime_ns, st.st_dev, st.st_ino))
             if st.st_size != entry["size"] or (verify and not check_hash(path, entry)):
                 bad.append(name)
                 continue
@@ -211,6 +211,7 @@ def inspect_models(root, precision, drafter=False, verify=False, *, prepared=Fal
         revision=REV,
         bytes=total,
         fingerprint=hashlib.sha256(json.dumps(stat).encode()).hexdigest(),
+        legacy_fingerprint=hashlib.sha256(json.dumps([s[:3] for s in stat]).encode()).hexdigest(),
         missing=missing,
         invalid=bad,
         ready=not missing and not bad,

@@ -104,7 +104,7 @@ def resolve(config, hw=None):
         or choice["loop_depth"] not in (1, 2, 3)
     ):
         raise ValueError("Invalid precision, GPU or loop depth")
-    if choice.get("lora") and (lm != "comfy" or config.get("precision") != "bf16"):
+    if (choice.get("lora") or choice.get("lora_aux")) and (lm != "comfy" or config.get("precision") != "bf16"):
         raise ValueError("ACE LoRA requires runtime=comfy and precision=bf16")
     if lm == "transformers":
         if config.get("precision", "auto") not in ("auto", "bf16"):
@@ -244,6 +244,10 @@ def preflight(cfg, verify=False):
             + ", ".join(check["missing"] + check["invalid"])
             + (". " + check["hint"] if check.get("hint") else "")
         )
+    # Pre-1.7.3 sessions recorded size and mtime only. Do not invalidate them
+    # on upgrade, and never downgrade a session that already has file IDs.
+    if cfg.get("fingerprint") and cfg["fingerprint"] == check.get("legacy_fingerprint"):
+        return cfg["fingerprint"]
     return check["fingerprint"]
 
 

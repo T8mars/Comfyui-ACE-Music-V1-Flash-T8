@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English**　|　[Model weights](https://huggingface.co/t8star/ACE-Music-V1-Flash-Comfy) · [Workflows](examples) · [Detailed guide in Chinese](GUIDE.zh-CN.md)
 
-Generate songs from prompts and lyrics, edit ABC scores, or rearrange a reference recording with [ACE Music](https://acemusic.ai) v1 Flash. The pack includes 30 native ComfyUI nodes and 25 example workflows for generation, preview, session recovery, retakes, export and LoRA training.
+Generate songs from prompts and lyrics, edit ABC scores, or rearrange a reference recording with [ACE Music](https://acemusic.ai) v1 Flash. The pack includes 31 native ComfyUI nodes and 26 example workflows for generation, preview, session recovery, retakes, export and LoRA training.
 
 ![Native ComfyUI vocal workflow](samples/ComfyUI.png)
 
@@ -43,6 +43,14 @@ Select **`comfy`** in Load models or open [12 Low memory](examples/12-staged-low
 | Continue an existing song | [07 Resume](examples/07-resume.json) · [08 Retake by time or bar](examples/08-retake.json) · [14 Wait and export](examples/14-wait-and-export.json) |
 
 [API workflows](examples/api) · [Validation notes](VALIDATION.md) · [Report an issue](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/issues)
+
+## Load ACE LoRAs
+
+1. Place ACE Flash `.safetensors` files in `ComfyUI/models/loras/ACE-Music/`. Rename them or organize them in subfolders. ComfyUI's other registered `loras` directories work too. Refresh the model list.
+2. Select a file in [19 Load LoRA](examples/19-apply-lora.json) or pair Music / ABC with DiT in [26 Dual LoRA](examples/26-lora-files.json). Choose `(none)` for an unused slot. Set either strength to zero to bypass it.
+3. Connect the runtime output to Generate or Cover. Use `comfy` and `bf16`. Disconnecting the runtime clears the previous LoRAs for new songs. Select `(use adapter ID)` to keep using a library ID. The picker recognizes this project's ACE Flash adapter format.
+
+Single-user training automatically saves the recommended checkpoint in `models/loras/ACE-Music/`. Enter an optional name such as `Album/Verse`. Duplicate names receive a numeric suffix. Multi-user training keeps the weights private by default.
 
 ## Experimental LoRA training
 

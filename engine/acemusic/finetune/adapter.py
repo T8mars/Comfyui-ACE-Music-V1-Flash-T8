@@ -21,6 +21,7 @@ from .data import child, digest, MODEL, TASKS
 PROJECTIONS = ("self_attn.q_proj", "self_attn.v_proj", "self_attn.o_proj", "mlp.down_proj")
 RANKS = (8, 16, 32, 64)
 LAYER_COUNTS = (1, 4, 8)
+MAX_BYTES = 96 << 20
 LINEAR_PROJECTIONS = ("linear_attn.out_proj", "mlp.down_proj")
 
 
@@ -60,7 +61,7 @@ def weights(task):
 
 
 @lru_cache(maxsize=16)
-def _sha(path, size, mtime):
+def _sha(path, size, mtime, device, inode, ctime):
     h = hashlib.sha256()
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(8 << 20), b""):
@@ -73,7 +74,8 @@ def base_hash(models, task):
     if not path.is_file():
         raise FileNotFoundError(f"ACE LoRA requires BF16 weights. Missing {path}")
     st = path.stat()
-    return _sha(path, st.st_size, st.st_mtime_ns)
+    # A replacement installed by a sync client can keep both length and mtime.
+    return _sha(path, st.st_size, st.st_mtime_ns, st.st_dev, st.st_ino, st.st_ctime_ns)
 
 
 def layer(model, task):
@@ -150,43 +152,62 @@ def save(home, factors, info):
     return identifier
 
 
+def metadata(archive):
+    """Check the ACE header without loading any tensor data."""
+    info = json.loads((archive.metadata() or {}).get("amf", "{}"))
+    if (
+        not isinstance(info, dict)
+        or type(info.get("layers", 1)) is not int
+        or info.get("layers", 1) not in LAYER_COUNTS
+        or type(info.get("format")) is not int
+        or info.get("format") != (1 if info.get("layers", 1) == 1 else 2)
+        or type(info.get("rank")) is not int
+        or info.get("model") != MODEL
+        or not isinstance(info.get("base"), str)
+        or not info["base"].strip()
+        or info.get("rank") not in RANKS
+        or type(info.get("depth")) is not int
+        or info.get("depth") not in (1, 2, 3)
+        or info.get("task") not in TASKS
+        or count(archive.keys()) != info.get("layers", 1)
+    ):
+        raise ValueError("Not an ACE Flash LoRA")
+    for key in archive.keys():
+        tensor = archive.get_slice(key)
+        shape = tensor.get_shape()
+        if (
+            len(shape) != 2
+            or min(shape) <= 0
+            or shape[0 if key.endswith(".a") else 1] != info["rank"]
+            or (hasattr(tensor, "get_dtype") and tensor.get_dtype() != "F32")
+        ):
+            raise ValueError(f"Invalid LoRA matrix {key}")
+    return info
+
+
 def read(home, identifier, checksum=None):
     path = child(Path(home) / "adapters", identifier, ".safetensors")
-    if path.stat().st_size > 96 << 20:
+    if path.stat().st_size > MAX_BYTES:
         raise ValueError("Unexpected adapter size")
     actual = digest(path.read_bytes())
     if checksum and actual != checksum:
         raise ValueError("LoRA changed since selection")
     with safe_open(str(path), framework="pt", device="cpu") as archive:
-        info = json.loads((archive.metadata() or {}).get("amf", "{}"))
-        if (
-            not isinstance(info, dict)
-            or type(info.get("layers", 1)) is not int
-            or info.get("layers", 1) not in LAYER_COUNTS
-            or info.get("format") != (1 if info.get("layers", 1) == 1 else 2)
-            or type(info.get("rank")) is not int
-            or info.get("model") != MODEL
-            or info.get("rank") not in RANKS
-            or info.get("depth") not in (1, 2, 3)
-            or info.get("task") not in TASKS
-            or count(archive.keys()) != info.get("layers", 1)
-        ):
-            raise ValueError("Not an ACE Flash LoRA")
+        info = metadata(archive)
         matrices = {key: archive.get_tensor(key) for key in archive.keys()}
     for key, value in matrices.items():
-        if (
-            value.dtype != torch.float32
-            or value.ndim != 2
-            or value.shape[0 if key.endswith(".a") else 1] != info["rank"]
-            or not torch.isfinite(value).all()
-        ):
+        if value.dtype != torch.float32 or not torch.isfinite(value).all():
             raise ValueError(f"Invalid LoRA matrix {key}")
     return dict(info, layers=info.get("layers", 1), sha256=actual), matrices
 
 
-def fused(weight, matrices, key, strength):
-    if not math.isfinite(strength) or not -2 <= strength <= 2:
+def validate_strength(strength):
+    if type(strength) not in (int, float) or not -2 <= strength <= 2:
         raise ValueError("LoRA strength must be in [-2, 2]")
+
+
+def fused(weight, matrices, key, strength):
+    validate_strength(strength)
     a, b = matrices[key + ".a"], matrices[key + ".b"]
     if (b.shape[0], a.shape[1]) != tuple(weight.shape):
         raise ValueError("LoRA projection shape mismatch")
@@ -200,6 +221,7 @@ def fused(weight, matrices, key, strength):
 
 @torch.no_grad()
 def apply(model, task, matrices, strength):
+    validate_strength(strength)
     for parent, attr, key in modules(model, task, count(matrices)):
         proj = getattr(parent, attr)
         if strength:

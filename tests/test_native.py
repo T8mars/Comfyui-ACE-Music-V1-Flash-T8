@@ -55,6 +55,21 @@ def test_prompt_routing_preserves_explicit_clients_and_unrelated_graphs():
     assert "extra_data" not in mark_prompt(other)
 
 
+@pytest.mark.parametrize("kind", ["AMF_LoadLoRA", "AMF_MergeLoRA", "AMF_CompareLoRA"])
+def test_prompt_file_does_not_schedule_unused_training(kind):
+    from amf.loras import USE_ID
+
+    for old in ({}, {"adapter": ["3", 0]}, {"adapter": "a" * 32}):
+        for choice in (None, USE_ID, ["7", 0], "ACE-Music/demo.safetensors"):
+            values = dict(old)
+            if choice is not None:
+                values["lora_file"] = choice
+            prompt = {"1": {"class_type": kind, "inputs": values}}
+            expected = dict(values, adapter="") if choice == "ACE-Music/demo.safetensors" else dict(values)
+            assert mark_prompt({"prompt": prompt})["prompt"]["1"]["inputs"] == expected
+            assert values.get("adapter") == old.get("adapter")
+
+
 def test_localized_nodes():
     lang = json.loads((ROOT / "locales/zh/nodeDefs.json").read_text("utf-8"))
     assert set(lang) == {"AMF_" + name for name in TITLES}
@@ -73,7 +88,7 @@ def test_localized_nodes():
 def test_workflow_parity():
     examples = ROOT / "examples"
     paths = list(examples.glob("*.json"))
-    assert len(paths) == 25
+    assert len(paths) == 26
     for path in paths:
         graph = json.loads(path.read_text("utf-8"))
         api = json.loads((examples / "api" / path.name).read_text("utf-8"))

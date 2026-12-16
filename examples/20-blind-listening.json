@@ -13,7 +13,7 @@
       ],
       "size": [
         380,
-        360
+        390
       ],
       "flags": {},
       "order": 0,
@@ -66,7 +66,8 @@
         12,
         15,
         "auto",
-        "auto"
+        "auto",
+        "(use adapter ID)"
       ]
     },
     {

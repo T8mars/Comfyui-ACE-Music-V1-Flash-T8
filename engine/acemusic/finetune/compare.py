@@ -49,18 +49,32 @@ def paired(
     seconds=12,
     steps=15,
     check=lambda: None,
+    execute=lambda run: run(),
 ):
     """Return baseline, adapted result and provenance. Randomization happens at the listening node."""
-    from ..backend.pytorch.dit_noise import seeded_noise
-
     device = torch.device(device)
-    if not 0 <= seconds <= 600 or not 1 <= steps <= 50 or not 0 <= seed <= 0xFFFFFFFF:
+    if (
+        any(type(v) is not int for v in (seconds, steps, seed, index))
+        or not 0 <= seconds <= 600
+        or not 1 <= steps <= 50
+        or not 0 <= seed <= 0xFFFFFFFF
+        or split not in ("train", "validation")
+    ):
         raise ValueError("Invalid comparison settings")
+    adapter.validate_strength(strength)
+    check()
     info, matrices = adapter.read(home, identifier)
     task = info["task"]
-    if adapter.base_hash(models, task) != info["base"]:
-        raise ValueError("Adapter and base model do not match")
-    _, data = dataset(home, info["dataset"])
+    if not info.get("dataset"):
+        raise ValueError("此 LoRA 缺少训练数据集 ID。请在原曲库使用训练输出的适配器 ID 进行盲听。")
+    try:
+        _, data = dataset(home, info["dataset"])
+    except FileNotFoundError as exc:
+        raise ValueError("当前曲库缺少此 LoRA 的训练数据集。请切换到原曲库盲听，或用加载节点生成新歌。") from exc
+    if data["task"] != task:
+        raise ValueError("LoRA and dataset training tasks do not match")
+    if data["depth"] != info["depth"]:
+        raise ValueError("LoRA and dataset loop depths do not match")
     selected = [r for r in data["rows"] if r["split"] == split]
     if not 0 <= index < len(selected):
         raise ValueError(f"{split} has {len(selected)} songs. Choose train to audition a single-song experiment.")
@@ -85,6 +99,17 @@ def paired(
         if row.get("encoder") == "recording_v1":
             report["encoder"] = "recording_v1"
     check()
+    if adapter.base_hash(models, task) != info["base"]:
+        raise ValueError("Adapter and base model do not match")
+    check()
+    # Only reserve model memory once the comparison is known to be runnable.
+    return execute(lambda: _render(models, device, info, matrices, row, limit, report, check))
+
+
+def _render(models, device, info, matrices, row, limit, report, check):
+    from ..backend.pytorch.dit_noise import seeded_noise
+
+    task, seed, strength, steps = report["task"], report["seed"], report["strength"], report["steps"]
     if task != "dit":
         lm = language(models, device, info["depth"])
         if task == "abc":

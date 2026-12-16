@@ -236,6 +236,10 @@ class Controller(Media, Profiles):
 
     def ready_with_config(self, config=None, interrupt=None, *, verify=False):
         with self.changed:
+            # A disconnected runtime must not carry the previous graph's adapters
+            # into a new song. Resume/retake pass an explicit saved configuration.
+            if config is None and self.config and (self.config.get("lora") or self.config.get("lora_aux")):
+                config = {k: v for k, v in self.config.items() if k not in ("lora", "lora_aux", "fingerprint")}
             engine = self.open_engine(config, wake=True, verify=verify)
             # Waiting releases the lock. A compatible request can reuse this process
             # with different inactive controls before the current request resumes.

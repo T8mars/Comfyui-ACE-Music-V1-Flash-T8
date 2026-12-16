@@ -25,6 +25,7 @@ from .assets import (
     recommend,
 )
 from .controller import Controller, same_options
+from .loras import USE_ID
 from .media import sheet_root, convert_score
 from . import native as host_runtime
 from .profile import markdown
@@ -196,7 +197,7 @@ def dispatch(owner, path, method, q, data, headers):
     s = c.store
     post = method == "POST"
     if path == "identity" and not post:
-        return {"service": "comfyui-amf", "version": "1.4.1"}
+        return {"service": "comfyui-amf", "version": "1.7.3"}
     if path == "info" and not post:
         return c.snapshot()
     if path == "startup" and not post:
@@ -376,6 +377,17 @@ def mark_prompt(payload):
     prompt = payload.get("prompt") or {}
     if not any(str(n.get("class_type", "")).startswith("AMF_") for n in prompt.values()):
         return payload
+
+    # Keep the original ID widget in its serialized position for 1.6 workflows.
+    # File-only API prompts need no placeholder ID or dependency on an old training link.
+    for node in prompt.values():
+        if node.get("class_type") not in ("AMF_LoadLoRA", "AMF_CompareLoRA", "AMF_MergeLoRA"):
+            continue
+        inputs = node.get("inputs")
+        if isinstance(inputs, dict):
+            file = inputs.get("lora_file")
+            if isinstance(file, str) and file and file != USE_ID:
+                node["inputs"] = {**inputs, "adapter": ""}
 
     if not isinstance(payload.get("extra_data"), dict):
         payload["extra_data"] = {}

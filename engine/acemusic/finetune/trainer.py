@@ -128,9 +128,15 @@ def flow_loss(dit, cached, seed, recompute=True):
     return F.mse_loss(value[:frames].float(), velocity)
 
 
-def optimizer(params, lr, mode, device):
+def validate_optimizer(mode, device):
     if mode not in ("auto", "adamw", "adamw8bit"):
         raise ValueError("Invalid optimizer")
+    if mode == "adamw8bit" and torch.device(device).type != "cuda":
+        raise ValueError("AdamW8bit requires a CUDA-enabled bitsandbytes installation")
+
+
+def optimizer(params, lr, mode, device):
+    validate_optimizer(mode, device)
     if device.type == "cuda" and mode != "adamw":
         try:
             import bitsandbytes as bnb
@@ -145,10 +151,7 @@ def optimizer(params, lr, mode, device):
     return torch.optim.AdamW(params, lr=lr)
 
 
-def train(
-    home,
-    models,
-    dataset_id,
+def validate_options(
     *,
     steps=10,
     rank=8,
@@ -162,14 +165,23 @@ def train(
     device="cpu",
     optim="auto",
     recompute=True,
-    progress=lambda event: None,
 ):
-    device = torch.device(device)
+    """Validate before evicting a resident inference model or starting a worker."""
+    try:
+        device = torch.device(device)
+    except (TypeError, RuntimeError) as exc:
+        raise ValueError("Invalid training device") from exc
     if (
         device.type not in ("cpu", "cuda")
+        or type(steps) is not int
         or not 1 <= steps <= 10000
+        or type(accumulation) is not int
         or not 1 <= accumulation <= 64
+        or type(lr) not in (int, float)
         or not 1e-7 <= lr <= 0.01
+        or type(seed) is not int
+        or not 0 <= seed <= 0xFFFFFFFF
+        or type(recompute) is not bool
         or type(rank) is not int
         or rank not in adapter.RANKS
         or type(layers) is not int
@@ -182,6 +194,16 @@ def train(
         or not 0 <= min_delta <= 100
     ):
         raise ValueError("Invalid training device or hyperparameters")
+    validate_optimizer(optim, device)
+    return dict(
+        device=device, steps=steps, rank=rank, layers=layers, save_every=save_every, patience=patience,
+        min_delta=min_delta, lr=lr, accumulation=accumulation, seed=seed, optim=optim, recompute=recompute,
+    )
+
+
+def train(home, models, dataset_id, *, progress=lambda event: None, **opts):
+    options = validate_options(**opts)
+    device = options["device"]
     devices = (
         [device.index if device.index is not None else torch.cuda.current_device()] if device.type == "cuda" else []
     )
@@ -192,28 +214,21 @@ def train(
                     if not torch.cuda.is_bf16_supported():
                         raise ValueError("BF16 CUDA support required. Choose CPU on older devices.")
                 torch.cuda.reset_peak_memory_stats(device)
-            return _fit(
-                Path(home),
-                Path(models),
-                dataset_id,
-                steps,
-                rank,
-                lr,
-                accumulation,
-                seed,
-                device,
-                optim,
-                recompute,
-                progress,
-                layers,
-                save_every,
-                patience,
-                min_delta,
-            )
+            return _fit(Path(home), Path(models), dataset_id, progress=progress, **options)
     finally:
         gc.collect()
         if devices:
             torch.cuda.empty_cache()
+
+
+def training_split(data, patience):
+    rows = [r for r in data["rows"] if r["split"] == "train"]
+    valid = [r for r in data["rows"] if r["split"] == "validation"]
+    if not rows or {r["group"] for r in rows} & {r["group"] for r in valid}:
+        raise ValueError("Invalid train/validation split")
+    if patience and not valid:
+        raise ValueError("Early stopping needs a validation song. Add another song or set patience to 0.")
+    return rows, valid
 
 
 def _fit(
@@ -236,12 +251,7 @@ def _fit(
 ):
     folder, data = dataset(home, dataset_id)
     task, depth = data["task"], data["depth"]
-    rows = [r for r in data["rows"] if r["split"] == "train"]
-    valid = [r for r in data["rows"] if r["split"] == "validation"]
-    if not rows or {r["group"] for r in rows} & {r["group"] for r in valid}:
-        raise ValueError("Invalid train/validation split")
-    if patience and not valid:
-        raise ValueError("Early stopping needs a validation song. Add another song or set patience to 0.")
+    rows, valid = training_split(data, patience)
     interval = save_every or (math.ceil(steps / 4) if valid else steps)
     progress(dict(stage="loading", task=task))
     base = adapter.base_hash(models, task)

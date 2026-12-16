@@ -70,6 +70,9 @@ class Graph:
                         raw[key] = [str(src), output]
                     sockets.append(slot)
                 if primitive:
+                    # Leave local vs shared export to the host's single/multi-user default.
+                    if cls == "AMF_TrainLoRA" and key in ("save_lora", "lora_name") and key not in fields:
+                        continue
                     values.append(default if linked else value)
                     if key == "seed":
                         values.append("fixed")
@@ -88,11 +91,12 @@ class Graph:
             "AMF_RecordingData": [410, 660],
             "AMF_RecordingItem": [410, 580],
             "AMF_SelectCheckpoint": [350, 230],
-            "AMF_TrainLoRA": [355, 495],
-            "AMF_LoadLoRA": [348, 160],
-            "AMF_CompareLoRA": [380, 360],
+            "AMF_TrainLoRA": [355, 520],
+            "AMF_LoadLoRA": [365, 195],
+            "AMF_DualLoRA": [435, 245],
+            "AMF_CompareLoRA": [380, 390],
             "AMF_RateLoRA": [390, 290],
-            "AMF_MergeLoRA": [395, 230],
+            "AMF_MergeLoRA": [395, 265],
             "AMF_History": [340, 235],
             "AMF_Library": [356, 232],
             "AMF_Diagnostics": [300, 120],
@@ -380,13 +384,22 @@ def scored_training():
     g.save("24-score-conditioned-training")
     g = Graph()
     lm = g.add("AMF_LoadLoRA",40,80,strength=0.1)
-    g.nodes[-1]["title"]="音乐权重 ID · Music"
+    g.nodes[-1]["title"]="音乐权重 · Music"
     dit = g.add("AMF_LoadLoRA",40,340,runtime=(lm,0),strength=1.)
-    g.nodes[-1]["title"]="声学权重 ID · DiT"
+    g.nodes[-1]["title"]="声学权重 · DiT"
     song=g.add("AMF_Generate",470,80,runtime=(dit,0),caption=PIANO,duration=20,seed=702,score=ABC)
     g.add("PreviewAudio",980,80,audio=(song,0))
     g.add("PreviewAny",980,340,source=(dit,1))
     g.save("25-dual-lora")
+    g = Graph()
+    pair = g.add("AMF_DualLoRA", 40, 80, music_strength=0.27, dit_strength=0.80)
+    song = g.add("AMF_Generate", 540, 80, runtime=(pair, 0), duration=20, seed=702,
+                 caption="Mandarin pop, warm vocal, acoustic guitar, soft piano, 88 BPM",
+                 lyrics="[Verse]\n晚风吹过旧车站\n你把星光装进口袋\n[Chorus]\n等第一班清晨醒来\n我们沿着海岸看花开")
+    g.add("PreviewAudio", 1040, 80, audio=(song, 0))
+    g.add("PreviewAny", 40, 405, source=(pair, 1))
+    g.nodes[-1].update(size=[435, 220], title="加载配置 · Active adapters")
+    g.save("26-lora-files")
 
 
 if __name__ == "__main__":

@@ -12,8 +12,8 @@
         80
       ],
       "size": [
-        348,
-        160
+        365,
+        195
       ],
       "flags": {},
       "order": 0,
@@ -47,9 +47,10 @@
       },
       "widgets_values": [
         "",
-        0.1
+        0.1,
+        "(use adapter ID)"
       ],
-      "title": "音乐权重 ID · Music"
+      "title": "音乐权重 · Music"
     },
     {
       "id": 2,
@@ -59,8 +60,8 @@
         340
       ],
       "size": [
-        348,
-        160
+        365,
+        195
       ],
       "flags": {},
       "order": 1,
@@ -96,9 +97,10 @@
       },
       "widgets_values": [
         "",
-        1.0
+        1.0,
+        "(use adapter ID)"
       ],
-      "title": "声学权重 ID · DiT"
+      "title": "声学权重 · DiT"
     },
     {
       "id": 3,

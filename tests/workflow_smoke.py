@@ -13,11 +13,12 @@ with sync_playwright() as p:
     q.on(
         "console", lambda e: print("Console", e.text[:160]) if "amf.js" in e.text or "ACE Music" in e.text else None
     )
-    q.goto("http://127.0.0.1:8297/")
+    q.goto(os.getenv("AMF_TEST_URL", "http://127.0.0.1:8297/"))
     q.set_default_timeout(30000)
-    q.get_by_text("Select a user").first.click()
-    q.get_by_text("TestACE", exact=True).last.click()
-    q.get_by_text("Next", exact=True).last.click()
+    if not os.getenv("AMF_TEST_SINGLE_USER"):
+        q.get_by_text("Select a user").first.click()
+        q.get_by_text("TestACE", exact=True).last.click()
+        q.get_by_text("Next", exact=True).last.click()
     q.wait_for_function("()=>!!window.app?.graph", timeout=20000)
     q.wait_for_timeout(1500)
     q.keyboard.press("Escape")
@@ -47,7 +48,7 @@ with sync_playwright() as p:
             for k, value in item["inputs"].items():
                 assert output[i]["inputs"].get(k) == value, (path.name, i, k, value, output[i]["inputs"].get(k))
         print("Imported", path.name, flush=True)
-        if path.name[:2] in ("01", "02", "04", "09", "15", "17"):
+        if path.name[:2] in ("01", "02", "04", "09", "15", "17", "18", "19", "25", "26"):
             q.wait_for_timeout(750)
             q.screenshot(path=f".dev/graph-{path.name[:2]}.png")
             print(check["nodes"], flush=True)

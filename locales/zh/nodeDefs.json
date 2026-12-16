@@ -875,6 +875,12 @@
       },
       "min_delta": {
         "name": "最小改善量"
+      },
+      "save_lora": {
+        "name": "保存到共享 LoRA 目录"
+      },
+      "lora_name": {
+        "name": "文件名（留空自动命名）"
       }
     },
     "outputs": {
@@ -897,6 +903,9 @@
       },
       "runtime": {
         "name": "运行配置"
+      },
+      "lora_file": {
+        "name": "LoRA 文件"
       }
     },
     "outputs": {
@@ -937,6 +946,9 @@
       },
       "models": {
         "name": "模型目录"
+      },
+      "lora_file": {
+        "name": "LoRA 文件"
       }
     },
     "outputs": {
@@ -996,6 +1008,9 @@
       },
       "save_copy": {
         "name": "写入独立模型副本"
+      },
+      "lora_file": {
+        "name": "LoRA 文件"
       }
     },
     "outputs": {
@@ -1112,6 +1127,34 @@
       },
       "1": {
         "name": "报告"
+      }
+    }
+  },
+  "AMF_DualLoRA": {
+    "display_name": "ACE Music · 双 LoRA · 音乐与声学",
+    "inputs": {
+      "music_lora": {
+        "name": "音乐 / 写谱 LoRA"
+      },
+      "music_strength": {
+        "name": "音乐 / 写谱强度"
+      },
+      "dit_lora": {
+        "name": "声学 DiT LoRA"
+      },
+      "dit_strength": {
+        "name": "声学强度"
+      },
+      "runtime": {
+        "name": "运行配置"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "运行配置"
+      },
+      "1": {
+        "name": "生效配置"
       }
     }
   }
