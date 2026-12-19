@@ -1,0 +1,366 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACE Music Flash · 录课目录</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5ef;color:#193634;margin:0;font:16px/1.7 "Microsoft YaHei",system-ui,sans-serif}
+main{max-width:1190px;margin:auto;padding:32px;display:grid;grid-template-columns:288px 1fr;gap:30px}
+aside{position:sticky;top:24px;align-self:start;max-height:calc(100vh - 48px);overflow:auto}
+h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:-.6px}aside p{font-size:13px;margin:0 0 15px;color:#526863}
+nav{display:grid;gap:3px}a{text-decoration:none;color:inherit}
+nav a{padding:7px 13px;border-radius:6px;font-size:15px}nav b{font-size:13px;display:inline-block;width:32px;opacity:.69;font-variant-numeric:tabular-nums}
+nav a:hover{background:#dde9e3}nav a.on,.graph{background:#105e52;color:white}
+article{background:white;padding:clamp(22px,4vw,48px);border:1px solid #dee4dc;border-radius:15px}
+.tag{color:#116a5c;font-size:14px;font-weight:bold;letter-spacing:1px}
+h2{font-size:clamp(25px,3vw,39px);margin:10px 0}p{color:#425752}.cue{border-left:3px solid #bd712e;background:#fff6e9;padding:10px 16px;margin:22px 0;font-size:15px;color:#754521}
+audio{display:block;width:100%;height:45px;margin:7px 0 19px}strong{font-size:15px}img{width:100%;max-height:395px;object-fit:contain;border:1px solid #eef1ed;border-radius:8px}
+.links{display:flex;align-items:center;gap:10px;margin:20px 0 0;flex-wrap:wrap}.links a{padding:8px 15px;border:1px solid #c3d6ce;font-size:14px;border-radius:7px}.links a:hover{border-color:#095446}
+pre{font:14px/1.6 monospace;max-height:350px;overflow:auto;background:#f7f8f5;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+small{display:block;color:#556b64;margin:16px 3px}.pass{color:#0c6657;background:#e6f5ed;padding:16px;border-radius:7px}
+@media(max-width:790px){main{display:block;padding:14px}aside{position:static;max-height:none;margin-bottom:10px}nav{display:flex;overflow:auto}nav a{white-space:nowrap}aside p{margin-bottom:6px}}
+[hidden]{display:none!important}
+article,nav,aside,.links a{min-width:0}
+article{overflow-wrap:anywhere}
+a:focus-visible,button:focus-visible,pre:focus-visible{outline:3px solid #b9621a;outline-offset:3px}
+nav a:focus-visible{outline-offset:-3px}
+nav a.on:focus-visible{outline-color:#ffd193}
+nav b{opacity:.92}
+.tag{letter-spacing:.06em}
+button{background:#fff;color:#105e52;border:1px solid #82aa9d;padding:8px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:14px;font-weight:600;line-height:1.55}
+button:hover,.links a:not(.graph):hover{background:#e7f4ee}
+.graph:hover{background:#0c493f}
+.hint{color:#883e19;font-size:14px;margin:0 0 18px}
+.compare{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;color:#405c55;font-size:14px}
+.links a{overflow-wrap:anywhere}
+@media(min-width:791px) and (max-height:825px){
+  main{padding-block:16px}
+  aside{max-height:calc(100vh - 32px);top:16px}
+  nav a{padding-block:clamp(4px,calc(3.45vh - 17px),7px)}
+  .cue{margin:15px 0}
+  article{padding-block:28px}
+}
+@media(max-width:790px){
+  nav{padding-bottom:6px}
+  nav a{padding:8px 12px}
+  nav b{width:25px}
+  h2{line-height:1.35;margin:10px 0 14px}
+  aside p{font-size:12px}
+  article{padding:20px 16px}
+  .cue{margin:16px 0}
+  .links a{padding:9px 11px}
+}
+
+button:disabled{color:#66776f;background:#eef2f0;border-color:#c5d1cb;cursor:default}
+.hint button{margin:4px 0 4px 8px}
+nav a.on{font-weight:600}
+nav a{border:1px solid transparent}
+@media (forced-colors:active){nav a.on{border-color:Highlight;text-decoration:underline}}
+.pager{display:none}
+a.score{display:block}
+a.score img{display:block}
+@media(max-width:790px){
+  html{scroll-padding-bottom:80px}
+  main{padding-bottom:0}
+  .pager{
+    position:sticky;bottom:0;display:flex;justify-content:space-between;
+    align-items:center;gap:4px;z-index:1;background:#f5f5ef;
+    padding:9px 0 max(9px,env(safe-area-inset-bottom));
+    border-top:1px solid #cad9d3;margin-top:16px
+  }
+  .pager button{font-size:14px;line-height:1.4;min-height:44px;padding:8px clamp(8px,2.5vw,16px);white-space:nowrap}
+  .pager #lesson-list{background:none;border-color:transparent;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+  .pager button:disabled{background:none;color:#63726e;border-color:transparent}
+  .pager button:not(:disabled):active{background:#dcebe4}
+}
+@media(max-width:330px){.pager button{padding-inline:5px}}
+@media(max-height:420px){.pager{position:static}html{scroll-padding-bottom:10px}}
+
+</style><main><aside><h1>ACE Music Flash</h1><p>ComfyUI　/　录课目录与成品试听</p><nav aria-label="选择录课章节，用方向键切换，Tab 进入本课"><a href="#c01"><b>01</b>文字生成纯音乐</a><a href="#c02"><b>02</b>中文歌词演唱</a><a href="#c03"><b>03</b>编曲计划</a><a href="#c04"><b>04</b>自动作曲与出谱</a><a href="#c05"><b>05</b>手写旋律配器</a><a href="#c06"><b>06</b>录音转谱</a><a href="#c07"><b>07</b>参考音频改编</a><a href="#c08"><b>08</b>提示词与批量选曲</a><a href="#c09"><b>09</b>从指定时间重做</a><a href="#c10"><b>10</b>按小节续写旋律</a><a href="#c11"><b>11</b>后台任务与暂停续作</a><a href="#c12"><b>12</b>曲库回听与封面</a><a href="#c13"><b>13</b>环境与模型检查</a><a href="#c14"><b>14</b>收藏成品与释放显存</a></nav></aside><section style="min-width:0"><article id="c01"><div class="tag">创作　 /　 01 / 14</div>
+<h2>文字生成纯音乐</h2><p>把风格、乐器和氛围写进第一栏。歌词留空，固定种子 42，试听钢琴、低音提琴和鼓刷的组合。</p>
+<div class="cue">修改风格提示词，保留同一种子，再对比成品。</div><div class="track"><strong>日出爵士</strong><audio controls preload="metadata" src="成品/01 文字生成纯音乐/日出爵士.flac"></audio></div>
+<div class="links"><a class="graph" href="工作流/01 文字生成纯音乐.json" download>下载示例工作流 JSON</a></div>
+</article><article id="c02" hidden><div class="tag">创作　 /　 02 / 14</div>
+<h2>中文歌词演唱</h2><p>用两段原创歌词演示主歌和副歌。先展示 [Verse]、[Chorus]，再看风格描述里的人声、乐器和语言。</p>
+<div class="cue">分别展开歌词栏和风格栏，播放《末班电车》。</div><div class="track"><strong>末班电车</strong><audio controls preload="metadata" src="成品/02 中文歌词演唱/末班电车.flac"></audio></div>
+<div class="links"><a class="graph" href="工作流/02 中文歌词演唱.json" download>下载示例工作流 JSON</a></div>
+</article><article id="c03" hidden><div class="tag">编曲　 /　 03 / 14</div>
+<h2>编曲计划</h2><p>从采样与编曲节点指定 96 BPM、C 大调和四拍。查看编曲计划里的节奏、调性和段落信息。</p>
+<div class="cue">这一步只写计划，输出为文本和 JSON。</div><pre tabindex="0" aria-label="编曲计划文本">bpm: 96
+caption: An upbeat, driving funk-rock instrumental with a tight power trio feel. The
+  track is built on a foundation of clean, rhythmic electric guitars playing choppy
+  chords, a groovy bassline locked into a solid 4/4 drum beat, and melodic lead guitar
+  fills that punctuate the arrangement. The energy remains high throughout its verse-chorus
+  structure before transitioning into an expressive blues-rock-inflected guitar solo
+  section filled with bends and fast licks over organ pads. A brief breakdown featuring
+  just vocals and drums builds tension back to the main groove for a powerful finish.
+duration: 32
+keyscale: C major
+language: unknown
+timesignature: 4</pre>
+<div class="links"><a class="graph" href="工作流/03 编曲计划.json" download>下载示例工作流 JSON</a><a href="成品/03 编曲计划/编曲计划.txt" download>编曲计划.txt</a><a href="成品/03 编曲计划/编曲计划.json" download>编曲计划.json</a></div>
+</article><article id="c04" hidden><div class="tag">编曲　 /　 04 / 14</div>
+<h2>自动作曲与出谱</h2><p>输入小提琴圆舞曲风格，演示自动写谱、五线谱分页、导听和 MIDI 导出。</p>
+<div class="cue">目标时长为 24 秒，导听时长由音符和速度决定。本次谱面导听约 173 秒。整图重跑会再次写谱和导出。</div><div class="track"><strong>五线谱导听 · 已调低试听音量</strong><audio controls preload="metadata" src="成品/04 自动作曲与出谱/五线谱导听.flac"></audio></div><a class="score" href="成品/04 自动作曲与出谱/五线谱.png" target="_blank" rel="noopener"><img alt="五线谱" src="成品/04 自动作曲与出谱/五线谱.png"></a>
+<div class="links"><a class="graph" href="工作流/04 自动作曲与出谱.json" download>下载示例工作流 JSON</a><a href="成品/04 自动作曲与出谱/五线谱.png" download>五线谱.png</a><a href="成品/04 自动作曲与出谱/小提琴圆舞曲.abc" download>小提琴圆舞曲.abc</a><a href="成品/04 自动作曲与出谱/小提琴圆舞曲.mid" download>小提琴圆舞曲.mid</a></div>
+</article><article id="c05" hidden><div class="tag">编曲　 /　 05 / 14</div>
+<h2>手写旋律配器</h2><p>用八小节 ABC 指定旋律，交给单簧管、拨弦和钢琴重新配器。需要改音符时填写修改栏，清空可还原。</p>
+<div class="cue">先按原谱运行一次，为第 10 课保留原始会话。</div><div class="track"><strong>室内乐配器</strong><audio controls preload="metadata" src="成品/05 手写旋律配器/室内乐配器.flac"></audio></div>
+<div class="links"><a class="graph" href="工作流/05 手写旋律配器.json" download>下载示例工作流 JSON</a><a href="成品/05 手写旋律配器/原始谱.abc" download>原始谱.abc</a></div>
+</article><article id="c06" hidden><div class="tag">改编　 /　 06 / 14</div>
+<h2>录音转谱</h2><p>先播放 16 秒示例录音，再看自动转谱得到的钢琴卷帘，最后试听转谱旋律。</p>
+<div class="cue">录音只需载入一次。演示换曲时把自己的录音拖进加载音频节点。</div><div class="track"><strong>原录音 · 16 秒</strong><audio controls preload="metadata" src="素材/AMF-Riff.wav"></audio></div><div class="track"><strong>录音转谱导听 · 已调低试听音量</strong><audio controls preload="metadata" src="成品/06 录音转谱/录音转谱导听.flac"></audio></div><a class="score" href="成品/06 录音转谱/钢琴卷帘.png" target="_blank" rel="noopener"><img alt="钢琴卷帘" src="成品/06 录音转谱/钢琴卷帘.png"></a>
+<div class="links"><a class="graph" href="工作流/06 录音转谱.json" download>下载示例工作流 JSON</a><a href="成品/06 录音转谱/录音转谱.abc" download>录音转谱.abc</a><a href="成品/06 录音转谱/钢琴卷帘.png" download>钢琴卷帘.png</a><a href="成品/06 录音转谱/录音转谱.mid" download>录音转谱.mid</a></div>
+</article><article id="c07" hidden><div class="tag">改编　 /　 07 / 14</div>
+<h2>参考音频改编</h2><p>使用与第 06 课相同的录音，以尼龙吉他和拉丁打击乐演示换风格编曲。</p>
+<div class="cue">先听原曲，再听改编。这里按旋律重新生成，不保留原始音色。</div><div class="track"><strong>原录音 · 16 秒</strong><audio controls preload="metadata" src="素材/AMF-Riff.wav"></audio></div><div class="track"><strong>巴萨诺瓦改编</strong><audio controls preload="metadata" src="成品/07 参考音频改编/巴萨诺瓦改编.flac"></audio></div>
+<div class="links"><a class="graph" href="工作流/07 参考音频改编.json" download>下载示例工作流 JSON</a></div>
+</article><article id="c08" hidden><div class="tag">创作　 /　 08 / 14</div>
+<h2>提示词与批量选曲</h2><p>用一个提示词节点统一风格，批量生成两个候选。候选 1 的种子为 73，候选 2 为 74。听完两版，记下更喜欢的种子。</p>
+<div class="cue">默认生成两首。A 取第一首，B 取最后一首。只生成一首时，两边播放同一首。保存节点会导出全部候选。</div><div class="track"><strong>候选 1 · 种子 73</strong><audio controls preload="metadata" src="成品/08 提示词与批量选曲/候选1.flac"></audio></div><div class="track"><strong>候选 2 · 种子 74</strong><audio controls preload="metadata" src="成品/08 提示词与批量选曲/候选2.flac"></audio></div>
+<div class="links"><a class="graph" href="工作流/08 提示词与批量选曲.json" download>下载示例工作流 JSON</a></div>
+</article><article id="c09" hidden><div class="tag">续作　 /　 09 / 14</div>
+<h2>从指定时间重做</h2><p>查找第 01 课原曲，保留前 4 秒，换一个种子重做余下 8 秒。先听 A 原版，再听 B 新版。</p>
+<div class="cue">先运行 01。原始采样前 4 秒一致，成品做整体音量处理后可能有音量差异。</div><div class="compare"><button type="button" id="compare" aria-describedby="seek-status">两版都定位到第 4 秒</button><span id="seek-status" role="status"></span></div><div class="track"><strong>A 原版</strong><audio controls preload="metadata" src="成品/09 从指定时间重做/A 原版.flac"></audio></div><div class="track"><strong>B 从 4 秒重做</strong><audio controls preload="metadata" src="成品/09 从指定时间重做/B 从4秒重做.flac"></audio></div>
+<div class="links"><a class="graph" href="工作流/09 从指定时间重做.json" download>下载示例工作流 JSON</a></div>
+</article><article id="c10" hidden><div class="tag">续作　 /　 10 / 14</div>
+<h2>按小节续写旋律</h2><p>从第 05 课原谱开头复制到第二条小节线，将后续小节交给模型重写。对照两份 ABC，试听原版和续写版。</p>
+<div class="cue">先按默认谱运行 05。换谱时要同步更新关键词和保留的谱头，不能直接使用录音转写的谱。</div><div class="track"><strong>A 第 05 课原版</strong><audio controls preload="metadata" src="成品/05 手写旋律配器/室内乐配器.flac"></audio></div><div class="track"><strong>B 按小节续写</strong><audio controls preload="metadata" src="成品/10 按小节续写旋律/按小节续写.flac"></audio></div>
+<div class="links"><a class="graph" href="工作流/10 按小节续写旋律.json" download>下载示例工作流 JSON</a><a href="成品/05 手写旋律配器/原始谱.abc" download>原始谱.abc</a><a href="成品/10 按小节续写旋律/续写谱.abc" download>续写谱.abc</a></div>
+</article><article id="c11" hidden><div class="tag">续作　 /　 11 / 14</div>
+<h2>后台任务与暂停续作</h2><p>后台提交一段吉他曲，等待安全暂停的回执，再恢复同一个会话。</p>
+<div class="cue">在一个图中串联三个步骤。暂停自动触发，无需手动抢时间点击停止。</div><div class="track"><strong>暂停续作完成版</strong><audio controls preload="metadata" src="成品/11 后台任务与暂停续作/暂停续作完成版.flac"></audio></div>
+<div class="links"><a class="graph" href="工作流/11 后台任务与暂停续作.json" download>下载示例工作流 JSON</a></div>
+</article><article id="c12" hidden><div class="tag">曲库　 /　 12 / 14</div>
+<h2>曲库回听与封面</h2><p>用第 02 课的英文风格描述找回《末班电车》原唱，直接查看封面并回听已保存的歌曲。</p>
+<div class="cue">先运行 02。原唱和翻唱的歌词相同，请用原版风格查找，核对列表中的歌曲和会话 ID。</div><div class="track"><strong>历史回听</strong><audio controls preload="metadata" src="成品/12 曲库回听与封面/历史回听.flac"></audio></div><a class="score" href="成品/12 曲库回听与封面/歌曲封面.png" target="_blank" rel="noopener"><img alt="歌曲封面" src="成品/12 曲库回听与封面/歌曲封面.png"></a>
+<div class="links"><a class="graph" href="工作流/12 曲库回听与封面.json" download>下载示例工作流 JSON</a><a href="成品/12 曲库回听与封面/歌曲封面.png" download>歌曲封面.png</a></div>
+</article><article id="c13" hidden><div class="tag">环境　 /　 13 / 14</div>
+<h2>环境与模型检查</h2><p>读取正在使用的引擎或工作区默认配置，查看模型和转谱组件状态。</p>
+<div class="cue">先看 runtime 和模型状态。cold 表示还没预热。报告含本机路径，公开视频时请遮挡目录信息。</div><section class="pass">✓ &nbsp;录制时的检查结果 &nbsp;·&nbsp; 引擎及模型可用。请在 ComfyUI 运行本课查看当前状态。</section>
+<div class="links"><a class="graph" href="工作流/13 环境与模型检查.json" download>下载示例工作流 JSON</a><a href="成品/13 环境与模型检查/检查报告.json" download>检查报告.json</a></div>
+</article><article id="c14" hidden><div class="tag">曲库　 /　 14 / 14</div>
+<h2>收藏成品与释放显存</h2><p>对第 02 课的教学歌曲标记喜欢，导出 FLAC 母带，再释放 ACE 模型占用。</p>
+<div class="cue">先运行 02，在第 12 课确认匹配列表的第 1 条是目标版本。建议最后录，释放后再生成需要重新加载模型。</div><div class="track"><strong>末班电车母带</strong><audio controls preload="metadata" src="成品/14 收藏成品与释放显存/末班电车母带.flac"></audio></div>
+<div class="links"><a class="graph" href="工作流/14 收藏成品与释放显存.json" download>下载示例工作流 JSON</a><a href="成品/14 收藏成品与释放显存/母带信息.json" download>母带信息.json</a></div>
+</article><small>在目录用方向键切课，Tab 进入本课，Home / End 到首尾课　·　音频和谱面均来自本机实测。将下载的工作流 JSON 拖入 ComfyUI。原始音频、图片可能包含旧版工作流，请勿用它们恢复画布。</small></section><div class="pager" role="navigation" aria-label="章节翻页"><button type="button" id="prev-lesson">上一课</button><button type="button" id="lesson-list" aria-label="返回课程目录"></button><button type="button" id="next-lesson">下一课</button></div></main>
+<script type="application/json" id="files">{}</script>
+<script>
+const $ = (s, el=document) => el.querySelector(s)
+const all = (s, el=document) => Array.from(el.querySelectorAll(s))
+const lessons = all('article'), links = all('nav a'), media = all('audio')
+const downloads = JSON.parse($('#files').textContent)
+function fileBlob(name, type) {
+  const bytes = Uint8Array.from(atob(downloads[name]), c => c.charCodeAt(0))
+  return URL.createObjectURL(new Blob([bytes], {type}))
+}
+// Chrome navigates to local files when the folder is opened without an HTTP server.
+if (location.protocol === 'file:') {
+  for (const link of all('a[download]')) {
+    const name = link.getAttribute('href').split('/').pop()
+    if (!Object.hasOwn(downloads, name)) continue
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+      const blob = fileBlob(name, 'application/octet-stream')
+      const save = document.createElement('a')
+      save.download = name
+      save.href = blob
+      event.preventDefault()
+      document.body.append(save)
+      save.click()
+      save.remove()
+      setTimeout(() => URL.revokeObjectURL(blob), 30000)
+    })
+  }
+}
+let current = 0
+history.scrollRestoration = 'manual'
+
+function revealLink() {
+  const link = links[current]
+  $('#prev-lesson').disabled = !current
+  $('#next-lesson').disabled = current === lessons.length - 1
+  $('#lesson-list').textContent = '目录 · ' + String(current + 1).padStart(2, '0') + ' / ' + lessons.length
+  const nav = link.parentElement
+  const bar = nav.getBoundingClientRect()
+  const r = link.getBoundingClientRect()
+  if (matchMedia('(max-width:790px)').matches) {
+    nav.scrollLeft += r.left + r.width / 2 - bar.left - bar.width / 2
+  } else {
+    const aside = nav.parentElement
+    const panel = aside.getBoundingClientRect()
+    if (r.top < panel.top) aside.scrollTop += r.top - panel.top
+    if (r.bottom > panel.bottom) aside.scrollTop += r.bottom - panel.bottom
+  }
+}
+window.addEventListener('resize', () => requestAnimationFrame(revealLink))
+
+function showLesson(focus=false) {
+  current = Math.max(0, lessons.findIndex(el => '#' + el.id === location.hash))
+  lessons.forEach((el, i) => {
+    el.hidden = i !== current
+    links[i].classList.toggle('on', !el.hidden)
+    links[i].tabIndex = el.hidden ? -1 : 0
+    if (el.hidden) {
+      links[i].removeAttribute('aria-current')
+      all('audio', el).forEach(a => a.pause())
+    } else {
+      links[i].setAttribute('aria-current', 'page')
+      document.title = el.id.slice(1) + ' ' + $('h2',el).textContent + ' · ACE 录课目录'
+    }
+  })
+  const link = links[current]
+  if (focus) link.focus({preventScroll:true})
+  window.scrollTo(0,0)
+  revealLink()
+}
+
+function go(i) {
+  if (!lessons[i]) return
+  const hash = '#' + lessons[i].id
+  if (hash !== location.hash) history.pushState(null, '', hash)
+  showLesson(true)
+}
+$('#prev-lesson').onclick = () => go(current-1)
+$('#next-lesson').onclick = () => go(current+1)
+$('#lesson-list').onclick = () => showLesson(true)
+links.forEach((link,i) => link.addEventListener('click', e => {
+  if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return
+  e.preventDefault()
+  go(i)
+}))
+window.addEventListener('hashchange', () => showLesson(true))
+window.addEventListener('pageshow', () => showLesson())
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || e.isComposing ||
+      e.target.closest('audio, video, pre, input, textarea, select, button, [contenteditable], article a')) return
+  const inMenu = e.target.closest('nav')
+  if (!inMenu && document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight) return
+  const targets = {ArrowUp: current - 1, ArrowDown: current + 1}
+  if (inMenu) Object.assign(targets, {
+    ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: lessons.length - 1
+  })
+  if (!Object.hasOwn(targets,e.key)) return
+  e.preventDefault()
+  go(targets[e.key])
+})
+let playOrder = 0
+for (const a of media) {
+  const track = a.closest('.track')
+  const label = $('strong', track).textContent
+  a.setAttribute('aria-label', label)
+  if (/导听/.test(label)) a.volume = 0.23
+  const hint = document.createElement('div')
+  hint.className = 'hint'
+  hint.hidden = true
+  hint.setAttribute('role','status')
+  const retry = document.createElement('button')
+  retry.type = 'button'
+  retry.textContent = '重新载入'
+  hint.append('音频未载入。请完整解压教学包，检查文件「' + a.getAttribute('src').split('/').pop() + '」。', retry)
+  track.append(hint)
+  retry.onclick = () => {
+    retry.textContent = '读取中…'
+    retry.setAttribute('aria-busy','true')
+    a.load()
+  }
+  a.addEventListener('error', () => {
+    if (retry.hasAttribute('aria-busy')) retry.textContent = '仍未载入，再试一次'
+    retry.removeAttribute('aria-busy')
+    hint.hidden = false
+  })
+  a.addEventListener('loadedmetadata', () => {
+    if (document.activeElement === retry) a.focus({preventScroll:true})
+    hint.hidden = true
+    retry.textContent = '重新载入'
+    retry.removeAttribute('aria-busy')
+  })
+  if (a.error) hint.hidden = false
+  a.addEventListener('play', () => {
+    if (a.closest('article').hidden) return a.pause()
+    if (a.paused) return
+    const order = ++playOrder
+    // Native play events can already be queued for both players. Let the later one win.
+    setTimeout(() => {
+      if (order !== playOrder || a.paused || a.closest('article').hidden) return
+      for (const other of media) if (other !== a) other.pause()
+    }, 0)
+  })
+}
+for (const img of all('a.score img')) {
+  const link = img.closest('a')
+  img.dataset.source = img.getAttribute('src')
+  const note = document.createElement('div')
+  note.className = 'hint'
+  note.hidden = true
+  note.setAttribute('role','status')
+  const btn = document.createElement('button')
+  btn.type = 'button'
+  btn.className = 'image-retry'
+  btn.textContent = '重新载入图片'
+  const message = document.createTextNode('')
+  note.append(message,btn)
+  link.after(note)
+  const original = link.getAttribute('href')
+  const name = original.split('/').pop()
+  let backup
+  function showBackup() {
+    if (img.naturalWidth) return
+    note.hidden = false
+    if (Object.hasOwn(downloads,name) && (!backup || img.src !== backup)) {
+      backup ||= fileBlob(name,'image/png')
+      link.hidden = false
+      message.textContent = img.alt + '原图未载入，正在显示教学包内的备份。'
+      link.href = backup
+      img.src = backup
+    } else {
+      link.hidden = true
+      message.textContent = img.alt + '未载入。请检查成品目录，或从下方下载图片。'
+    }
+  }
+  btn.onclick = () => { img.src = img.dataset.source }
+  img.addEventListener('error',showBackup)
+  img.addEventListener('load', () => {
+    link.hidden = false
+    if (img.src === backup) return
+    link.setAttribute('href',original)
+    if (document.activeElement === btn) link.focus({preventScroll:true})
+    note.hidden = true
+  })
+  if (img.complete && !img.naturalWidth) showBackup()
+}
+
+const pair = all('#c09 audio')
+const compare = $('#compare'), statusLine = $('#seek-status')
+let positioning = false
+function syncPair() {
+  const tooShort = pair.some(a => a.readyState >= 1 && a.duration <= 4)
+  const ready = !tooShort && pair.every(a => a.readyState >= 1 && !a.error && Number.isFinite(a.duration))
+  compare.disabled = !ready
+  if (!ready) {
+    positioning = false
+    statusLine.textContent = pair.some(a => a.error) ? '请先恢复两段音频' :
+      tooShort ? '两段音频都需要长于 4 秒，才能从切点试听。' : '等待两段音频载入'
+    return
+  }
+  if (!pair.every(a => a.paused && Math.abs(a.currentTime - 4) < 0.04)) {
+    positioning = false
+    statusLine.textContent = ''
+  } else if (positioning && pair.every(a => !a.seeking)) {
+    statusLine.textContent = '已定位，任选一版播放'
+  }
+}
+for (const a of pair) {
+  for (const event of ['loadedmetadata','durationchange','error','emptied','play','seeking','seeked','timeupdate']) {
+    a.addEventListener(event, syncPair)
+  }
+}
+compare.onclick = () => {
+  syncPair()
+  if (compare.disabled) return
+  for (const a of pair) { a.pause(); a.currentTime = 4 }
+  positioning = true
+  statusLine.textContent = '定位中…'
+  syncPair()
+}
+syncPair()
+showLesson()
+
+</script></html>

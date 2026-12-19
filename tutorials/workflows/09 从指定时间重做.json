@@ -1,0 +1,475 @@
+{
+  "id": "47ec9625-26c0-5861-8fbb-640272f0eeaf",
+  "revision": 2,
+  "last_node_id": 7,
+  "last_link_id": 6,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "AMF_History",
+      "pos": [
+        52,
+        108
+      ],
+      "size": [
+        360,
+        299
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "session",
+          "type": "STRING",
+          "links": [
+            1,
+            3
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "matches",
+          "type": "STRING",
+          "links": [
+            6
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "caption",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "lyrics",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "abc",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 4
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "links": [],
+          "slot_index": 5
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_History"
+      },
+      "widgets_values": [
+        "Sunrise jazz trio",
+        "retake_2s",
+        1,
+        "oldest",
+        "",
+        ""
+      ],
+      "title": "查找歌曲 · 第 1 条匹配记录",
+      "color": "#4c3762",
+      "bgcolor": "#2c223e"
+    },
+    {
+      "id": 2,
+      "type": "AMF_ReadSession",
+      "pos": [
+        481,
+        108
+      ],
+      "size": [
+        380,
+        205
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "session",
+          "type": "STRING",
+          "link": 1,
+          "widget": {
+            "name": "session"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "abc",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "plan",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "seconds",
+          "type": "FLOAT",
+          "links": [],
+          "slot_index": 4
+        },
+        {
+          "name": "session",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 5
+        },
+        {
+          "name": "metadata",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 6
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_ReadSession"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "读取原版 · 无需重新生成",
+      "color": "#23445c",
+      "bgcolor": "#192c3c"
+    },
+    {
+      "id": 3,
+      "type": "PreviewAudio",
+      "pos": [
+        938,
+        108
+      ],
+      "size": [
+        427,
+        175
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAudio"
+      },
+      "widgets_values": [],
+      "title": "对照 A · 原版",
+      "color": "#205247",
+      "bgcolor": "#182f2e"
+    },
+    {
+      "id": 4,
+      "type": "AMF_Retake",
+      "pos": [
+        481,
+        394
+      ],
+      "size": [
+        380,
+        392
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "session",
+          "type": "STRING",
+          "link": 3,
+          "widget": {
+            "name": "session"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            4,
+            5
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "abc",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "plan",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "seconds",
+          "type": "FLOAT",
+          "links": [],
+          "slot_index": 4
+        },
+        {
+          "name": "session",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 5
+        },
+        {
+          "name": "metadata",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 6
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_Retake"
+      },
+      "widgets_values": [
+        "",
+        "time",
+        4,
+        "",
+        777,
+        "fixed",
+        true
+      ],
+      "title": "重做 · 4 秒后改用新种子",
+      "color": "#23445c",
+      "bgcolor": "#192c3c"
+    },
+    {
+      "id": 5,
+      "type": "PreviewAudio",
+      "pos": [
+        938,
+        366
+      ],
+      "size": [
+        427,
+        175
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAudio"
+      },
+      "widgets_values": [],
+      "title": "对照 B · 新版",
+      "color": "#205247",
+      "bgcolor": "#182f2e"
+    },
+    {
+      "id": 6,
+      "type": "SaveAudioAdvanced",
+      "pos": [
+        938,
+        611
+      ],
+      "size": [
+        427,
+        136
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SaveAudioAdvanced"
+      },
+      "widgets_values": [
+        "ACE-Tutorial/09/ACE-09",
+        "flac"
+      ],
+      "title": "保存 · 只导出新版",
+      "color": "#62442a",
+      "bgcolor": "#36291e"
+    },
+    {
+      "id": 7,
+      "type": "PreviewAny",
+      "pos": [
+        52,
+        495
+      ],
+      "size": [
+        360,
+        273
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 6
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "title": "匹配记录 · 确认原曲",
+      "color": "#205247",
+      "bgcolor": "#182f2e"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "STRING"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      0,
+      "AUDIO"
+    ],
+    [
+      3,
+      1,
+      0,
+      4,
+      0,
+      "STRING"
+    ],
+    [
+      4,
+      4,
+      0,
+      5,
+      0,
+      "AUDIO"
+    ],
+    [
+      5,
+      4,
+      0,
+      6,
+      0,
+      "AUDIO"
+    ],
+    [
+      6,
+      1,
+      1,
+      7,
+      0,
+      "STRING"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "ACE  /  09 从指定时间重做     ·     先运行 01，保留前 4 秒，重做余下 8 秒",
+      "bounding": [
+        15,
+        6,
+        1377,
+        798
+      ],
+      "color": "#87bedc",
+      "font_size": 28,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.626,
+      "offset": [
+        595,
+        149
+      ]
+    }
+  },
+  "version": 0.4
+}

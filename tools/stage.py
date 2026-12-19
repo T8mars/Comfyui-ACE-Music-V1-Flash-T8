@@ -9,7 +9,7 @@ if __name__ == "__main__":
     if not (TARGET.parent.parent / "main.py").is_file():
         raise SystemExit("Expected the test ComfyUI checkout at .dev/comfy")
     TARGET.mkdir(exist_ok=True)
-    for sub in ("amf", "engine", "locales", "examples", "licenses"):
+    for sub in ("amf", "engine", "locales", "examples", "licenses", "tutorials"):
         shutil.copytree(
             ROOT / sub, TARGET / sub, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
         )

@@ -8,6 +8,12 @@ Generate songs from prompts and lyrics, edit ABC scores, or rearrange a referenc
 
 [Piano trio · 6 s](samples/piano-trio.flac) · [Bossa nova cover · 8 s](samples/bossa-cover.flac) · [Streaming example · 65 s](samples/stream.mp3)
 
+## [Tutorial workflows](tutorials/README.md#english)
+
+Download **14 Lessons** from the [v1.7.4 release](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/releases/tag/v1.7.4). Extract the full archive and open `教学目录.html` in a browser to play samples, compare arrangements, read scores and download workflows. **07B Vocal Cover** includes the AI-generated vocal, its bossa nova arrangement and lyrics.
+
+The plugin includes 15 demos and 5 training and LoRA templates in [tutorials](tutorials). The lessons are in Chinese. Start with 13 to check your setup, then run 01 or 02.
+
 ## Installation
 
 1. Search for `ace-music-v1-flash-t8` in ComfyUI Manager and check that the publisher is `t8star`. For a manual installation, run this command inside `ComfyUI/custom_nodes`.

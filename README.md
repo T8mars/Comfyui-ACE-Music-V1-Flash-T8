@@ -8,6 +8,12 @@
 
 [试听钢琴三重奏 · 6 秒](samples/piano-trio.flac) · [Bossa Nova 改编 · 8 秒](samples/bossa-cover.flac) · [流式生成 · 65 秒](samples/stream.mp3)
 
+## [视频教学工作流](tutorials/README.md)
+
+在 [v1.7.4 发布页](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/releases/tag/v1.7.4) 下载 **14 课离线素材包**。完整解压，用浏览器打开《教学目录.html》，即可播放样片、对比改编、查看乐谱和下载工作流。另有 **07B《末班电车》人声翻唱**，内含原唱、改编和歌词。
+
+节点包的 [tutorials](tutorials) 目录提供 15 个演示工作流和 5 个需自备素材的训练与 LoRA 模板。首次使用建议先打开第 13 课检查环境，再运行第 01 或 02 课。
+
 ## 安装
 
 1. 在 ComfyUI Manager 中搜索 `ace-music-v1-flash-t8`，核对发布者 `t8star`。也可在 `ComfyUI/custom_nodes` 中手动安装。

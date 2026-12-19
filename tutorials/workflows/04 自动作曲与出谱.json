@@ -1,0 +1,386 @@
+{
+  "id": "2d837dca-2f18-5750-8822-0539b8988b9b",
+  "revision": 2,
+  "last_node_id": 6,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "AMF_WriteScore",
+      "pos": [
+        55,
+        106
+      ],
+      "size": [
+        408,
+        453
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "runtime",
+          "type": "AMF_RUNTIME",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "sampling",
+          "type": "AMF_SAMPLING",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "abc",
+          "type": "STRING",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "plan",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "seconds",
+          "type": "FLOAT",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "session",
+          "type": "STRING",
+          "links": [
+            4,
+            5
+          ],
+          "slot_index": 4
+        },
+        {
+          "name": "metadata",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 5
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_WriteScore"
+      },
+      "widgets_values": [
+        "Solo violin, a gentle waltz in a quiet hall",
+        "",
+        24,
+        12,
+        "fixed",
+        1
+      ],
+      "title": "自动写谱 · 小提琴圆舞曲",
+      "color": "#23445c",
+      "bgcolor": "#192c3c"
+    },
+    {
+      "id": 2,
+      "type": "AMF_ScorePreview",
+      "pos": [
+        533,
+        106
+      ],
+      "size": [
+        335,
+        245
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "abc",
+          "type": "STRING",
+          "link": 1,
+          "widget": {
+            "name": "abc"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            3
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "pages",
+          "type": "INT",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_ScorePreview"
+      },
+      "widgets_values": [
+        null,
+        "staff",
+        1
+      ],
+      "title": "渲染五线谱 · 切换页码",
+      "color": "#23445c",
+      "bgcolor": "#192c3c"
+    },
+    {
+      "id": 3,
+      "type": "PreviewImage",
+      "pos": [
+        944,
+        106
+      ],
+      "size": [
+        470,
+        406
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": [],
+      "title": "查看谱面",
+      "color": "#205247",
+      "bgcolor": "#182f2e"
+    },
+    {
+      "id": 4,
+      "type": "PreviewAudio",
+      "pos": [
+        533,
+        440
+      ],
+      "size": [
+        335,
+        176
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAudio"
+      },
+      "widgets_values": [],
+      "title": "试听谱面 · 合成导听",
+      "color": "#205247",
+      "bgcolor": "#182f2e"
+    },
+    {
+      "id": 5,
+      "type": "AMF_Export",
+      "pos": [
+        55,
+        628
+      ],
+      "size": [
+        408,
+        143
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "session",
+          "type": "STRING",
+          "link": 4,
+          "widget": {
+            "name": "session"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "file",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_Export"
+      },
+      "widgets_values": [
+        "",
+        "abc",
+        "Lesson04",
+        true
+      ],
+      "title": "导出 · ABC",
+      "color": "#62442a",
+      "bgcolor": "#36291e"
+    },
+    {
+      "id": 6,
+      "type": "AMF_Export",
+      "pos": [
+        946,
+        607
+      ],
+      "size": [
+        460,
+        143
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "session",
+          "type": "STRING",
+          "link": 5,
+          "widget": {
+            "name": "session"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "file",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_Export"
+      },
+      "widgets_values": [
+        "",
+        "midi",
+        "Lesson04",
+        true
+      ],
+      "title": "导出 · MIDI",
+      "color": "#62442a",
+      "bgcolor": "#36291e"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "STRING"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      2,
+      1,
+      4,
+      0,
+      "AUDIO"
+    ],
+    [
+      4,
+      1,
+      4,
+      5,
+      0,
+      "STRING"
+    ],
+    [
+      5,
+      1,
+      4,
+      6,
+      0,
+      "STRING"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "ACE  /  04 自动作曲与出谱     ·     由文字写谱，试听旋律并导出",
+      "bounding": [
+        15,
+        6,
+        1426,
+        783
+      ],
+      "color": "#87bedc",
+      "font_size": 28,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.619,
+      "offset": [
+        602,
+        151
+      ]
+    }
+  },
+  "version": 0.4
+}

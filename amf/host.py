@@ -197,7 +197,7 @@ def dispatch(owner, path, method, q, data, headers):
     s = c.store
     post = method == "POST"
     if path == "identity" and not post:
-        return {"service": "comfyui-amf", "version": "1.7.3"}
+        return {"service": "comfyui-amf", "version": "1.7.4"}
     if path == "info" and not post:
         return c.snapshot()
     if path == "startup" and not post:

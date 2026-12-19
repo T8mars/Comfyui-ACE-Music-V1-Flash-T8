@@ -1,0 +1,508 @@
+{
+  "id": "fdaf537c-ffa6-5f02-8fb1-e1091d25ca0a",
+  "revision": 3,
+  "last_node_id": 8,
+  "last_link_id": 8,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "AMF_Prompt",
+      "pos": [
+        55,
+        108
+      ],
+      "size": [
+        360,
+        595
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "caption",
+          "type": "STRING",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "lyrics",
+          "type": "STRING",
+          "links": [
+            2
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "identifier",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "entry",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 3
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_Prompt"
+      },
+      "widgets_values": [
+        "custom",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "mellow, warm",
+        "Twilight lo-fi instrumental, soft electric piano, vinyl texture and a laid-back drum groove",
+        "",
+        false
+      ],
+      "title": "提示词 · 选择自定义或示例",
+      "color": "#4c3762",
+      "bgcolor": "#2c223e"
+    },
+    {
+      "id": 2,
+      "type": "AMF_Generate",
+      "pos": [
+        474,
+        108
+      ],
+      "size": [
+        386,
+        590
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "caption",
+          "type": "STRING",
+          "link": 1,
+          "widget": {
+            "name": "caption"
+          }
+        },
+        {
+          "name": "lyrics",
+          "type": "STRING",
+          "link": 2,
+          "widget": {
+            "name": "lyrics"
+          }
+        },
+        {
+          "name": "runtime",
+          "type": "AMF_RUNTIME",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "sampling",
+          "type": "AMF_SAMPLING",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            3,
+            4,
+            7
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "abc",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "plan",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "links": [
+            5
+          ],
+          "slot_index": 3
+        },
+        {
+          "name": "seconds",
+          "type": "FLOAT",
+          "links": [],
+          "slot_index": 4
+        },
+        {
+          "name": "session",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 5
+        },
+        {
+          "name": "metadata",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 6
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_Generate"
+      },
+      "widgets_values": [
+        "Warm jazz piano trio, brushed drums, instrumental",
+        "",
+        12,
+        73,
+        "fixed",
+        2,
+        false,
+        ""
+      ],
+      "title": "批量生成 · 默认两首",
+      "color": "#23445c",
+      "bgcolor": "#192c3c"
+    },
+    {
+      "id": 3,
+      "type": "PreviewAudio",
+      "pos": [
+        1180,
+        108
+      ],
+      "size": [
+        334,
+        128
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 6
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAudio"
+      },
+      "widgets_values": [],
+      "title": "试听 A · 第 1 首",
+      "color": "#205247",
+      "bgcolor": "#182f2e"
+    },
+    {
+      "id": 4,
+      "type": "SaveAudioAdvanced",
+      "pos": [
+        920,
+        550
+      ],
+      "size": [
+        334,
+        136
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SaveAudioAdvanced"
+      },
+      "widgets_values": [
+        "ACE-Tutorial/08/ACE-08",
+        "flac"
+      ],
+      "title": "全部保存 · FLAC",
+      "color": "#62442a",
+      "bgcolor": "#36291e"
+    },
+    {
+      "id": 5,
+      "type": "PreviewAny",
+      "pos": [
+        1310,
+        550
+      ],
+      "size": [
+        204,
+        148
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "title": "候选种子 · 按顺序",
+      "color": "#205247",
+      "bgcolor": "#182f2e"
+    },
+    {
+      "id": 6,
+      "type": "GetItemFromList",
+      "pos": [
+        920,
+        108
+      ],
+      "size": [
+        202,
+        85
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "list",
+          "type": "*",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "GetItemFromList"
+      },
+      "widgets_values": [
+        0
+      ],
+      "title": "取出 A · 索引 0",
+      "color": "#4c3762",
+      "bgcolor": "#2c223e"
+    },
+    {
+      "id": 7,
+      "type": "GetItemFromList",
+      "pos": [
+        920,
+        329
+      ],
+      "size": [
+        202,
+        85
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "list",
+          "type": "*",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [
+            8
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "GetItemFromList"
+      },
+      "widgets_values": [
+        -1
+      ],
+      "title": "取出 B · 索引 −1",
+      "color": "#4c3762",
+      "bgcolor": "#2c223e"
+    },
+    {
+      "id": 8,
+      "type": "PreviewAudio",
+      "pos": [
+        1180,
+        329
+      ],
+      "size": [
+        334,
+        128
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAudio"
+      },
+      "widgets_values": [],
+      "title": "试听 B · 末首（单首时同 A）",
+      "color": "#205247",
+      "bgcolor": "#182f2e"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "STRING"
+    ],
+    [
+      2,
+      1,
+      1,
+      2,
+      1,
+      "STRING"
+    ],
+    [
+      3,
+      2,
+      0,
+      6,
+      0,
+      "AUDIO"
+    ],
+    [
+      4,
+      2,
+      0,
+      4,
+      0,
+      "AUDIO"
+    ],
+    [
+      5,
+      2,
+      3,
+      5,
+      0,
+      "INT"
+    ],
+    [
+      6,
+      6,
+      0,
+      3,
+      0,
+      "AUDIO"
+    ],
+    [
+      7,
+      2,
+      0,
+      7,
+      0,
+      "AUDIO"
+    ],
+    [
+      8,
+      7,
+      0,
+      8,
+      0,
+      "AUDIO"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "ACE  /  08 提示词与批量选曲     ·     A 听第一首，B 听最后一首",
+      "bounding": [
+        15,
+        6,
+        1530,
+        726
+      ],
+      "color": "#87bedc",
+      "font_size": 28,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.577,
+      "offset": [
+        647,
+        162
+      ]
+    }
+  },
+  "version": 0.4
+}

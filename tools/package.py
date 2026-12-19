@@ -11,10 +11,11 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = "ComfyUI-ACE-Music-Flash"
 DOCS = "__init__.py setup.py requirements.txt LICENSE NOTICE pyproject.toml README.md README.en.md GUIDE.zh-CN.md roadmap.md VALIDATION.md AUDIT.md BUGFIX.md RECHECK.md BRANCH_CHECKS.md LIBRARY_CHECKS.md PROMPT_CHECKS.md MEDIA_CHECKS.md SCORE_CHECKS.md RUNTIME_CHECKS.md BATCH_CONTROL_CHECKS.md HISTORY_CHECKS.md PROFILE_CHECKS.md EXPORT_CHECKS.md ENGINE_CHECKS.md CHECKPOINT_CHECKS.md".split()
-DIRS = "amf locales engine licenses tools examples tests samples".split()
+DIRS = "amf locales engine licenses tools examples tests samples tutorials".split()
 EXTS = {
     ".py",
     ".md",
+    ".html",
     ".lock",
     ".toml",
     ".json",

@@ -1,6 +1,6 @@
 [project]
 name = "ace-music-v1-flash-t8"
-version = "1.7.3"
+version = "1.7.4"
 description = "31 native ComfyUI nodes for ACE Music v1 Flash. Generate songs, edit ABC scores, train and load LoRAs from models/loras and export audio. ACE Music https://acemusic.ai"
 license = {file = "LICENSE"}
 requires-python = ">=3.10"

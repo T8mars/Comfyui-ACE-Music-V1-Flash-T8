@@ -1,0 +1,472 @@
+{
+  "id": "4dec89cb-70c8-5e1a-a3bb-cb6a184b1eba",
+  "revision": 3,
+  "last_node_id": 8,
+  "last_link_id": 7,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "LoadAudio",
+      "pos": [
+        42,
+        100
+      ],
+      "size": [
+        330,
+        158
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadAudio"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "选择录音一",
+      "color": "#49395d",
+      "bgcolor": "#292235"
+    },
+    {
+      "id": 2,
+      "type": "LoadAudio",
+      "pos": [
+        420,
+        100
+      ],
+      "size": [
+        370,
+        158
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadAudio"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "选择录音二",
+      "color": "#49395d",
+      "bgcolor": "#292235"
+    },
+    {
+      "id": 3,
+      "type": "AMF_RecordingItem",
+      "pos": [
+        42,
+        322
+      ],
+      "size": [
+        330,
+        538
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 1
+        },
+        {
+          "name": "previous",
+          "type": "AMF_RECORDINGS",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "recordings",
+          "type": "AMF_RECORDINGS",
+          "links": [
+            3
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_RecordingItem"
+      },
+      "widgets_values": [
+        "",
+        "",
+        "",
+        0,
+        0,
+        "",
+        "song-1"
+      ],
+      "title": "录音一 · 填写标注",
+      "color": "#304860",
+      "bgcolor": "#1e2c3a"
+    },
+    {
+      "id": 4,
+      "type": "AMF_RecordingData",
+      "pos": [
+        420,
+        322
+      ],
+      "size": [
+        370,
+        540
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 2
+        },
+        {
+          "name": "previous",
+          "type": "AMF_RECORDINGS",
+          "link": 3,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dataset",
+          "type": "STRING",
+          "links": [
+            4
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_RecordingData"
+      },
+      "widgets_values": [
+        "music",
+        "",
+        "",
+        "",
+        "auto",
+        "auto",
+        "",
+        0,
+        0,
+        "",
+        "song-2",
+        0.5
+      ],
+      "title": "录音二 · 填写标注并划分验证集",
+      "color": "#304860",
+      "bgcolor": "#1e2c3a"
+    },
+    {
+      "id": 5,
+      "type": "AMF_TrainLoRA",
+      "pos": [
+        838,
+        100
+      ],
+      "size": [
+        343,
+        525
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "dataset",
+          "type": "STRING",
+          "link": 4,
+          "widget": {
+            "name": "dataset"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "adapter",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": [
+            5,
+            6
+          ],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_TrainLoRA"
+      },
+      "widgets_values": [
+        "",
+        "auto",
+        "in process",
+        "auto",
+        "32",
+        192,
+        4e-05,
+        1,
+        "adamw",
+        false,
+        920,
+        "fixed",
+        "4",
+        24,
+        3,
+        0.0002,
+        false,
+        ""
+      ],
+      "title": "训练 Music · 上限 192 步 · 每 24 步保存",
+      "color": "#644a35",
+      "bgcolor": "#362920"
+    },
+    {
+      "id": 6,
+      "type": "PreviewAny",
+      "pos": [
+        838,
+        685
+      ],
+      "size": [
+        343,
+        122
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "title": "训练报告 · 实际步数与验证损失",
+      "color": "#31534d",
+      "bgcolor": "#1d302c"
+    },
+    {
+      "id": 7,
+      "type": "AMF_SelectCheckpoint",
+      "pos": [
+        1229,
+        100
+      ],
+      "size": [
+        285,
+        225
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "report",
+          "type": "STRING",
+          "link": 6,
+          "widget": {
+            "name": "report"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "adapter",
+          "type": "STRING",
+          "links": [
+            7
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AMF_SelectCheckpoint"
+      },
+      "widgets_values": [
+        "",
+        -1
+      ],
+      "title": "选择检查点 · −1 按验证结果推荐",
+      "color": "#304860",
+      "bgcolor": "#1e2c3a"
+    },
+    {
+      "id": 8,
+      "type": "PreviewAny",
+      "pos": [
+        1229,
+        395
+      ],
+      "size": [
+        285,
+        255
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "title": "权重 ID · 用于对照试听",
+      "color": "#31534d",
+      "bgcolor": "#1d302c"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      3,
+      0,
+      "AUDIO"
+    ],
+    [
+      2,
+      2,
+      0,
+      4,
+      0,
+      "AUDIO"
+    ],
+    [
+      3,
+      3,
+      0,
+      4,
+      1,
+      "AMF_RECORDINGS"
+    ],
+    [
+      4,
+      4,
+      0,
+      5,
+      0,
+      "STRING"
+    ],
+    [
+      5,
+      5,
+      1,
+      6,
+      0,
+      "STRING"
+    ],
+    [
+      6,
+      5,
+      1,
+      7,
+      0,
+      "STRING"
+    ],
+    [
+      7,
+      7,
+      0,
+      8,
+      0,
+      "STRING"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "ACE  /  24  双曲训练   ·   Music，最多 192 步",
+      "bounding": [
+        15,
+        6,
+        1527,
+        874
+      ],
+      "flags": {},
+      "color": "#87bedc",
+      "font_size": 28
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.578,
+      "offset": [
+        646,
+        162
+      ]
+    }
+  },
+  "version": 0.4
+}
